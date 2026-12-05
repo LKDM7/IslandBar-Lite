@@ -66,9 +66,10 @@ Filename: "{app}\IslandBar.exe"; Parameters: "--restore-banners"; Flags: runhidd
 Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM IslandBar.exe"; Flags: runhidden; RunOnceId: "StopIslandBar"
 Filename: "powershell.exe"; Parameters: "-NoProfile -NonInteractive -WindowStyle Hidden -Command ""Unregister-ScheduledTask -TaskName 'IslandBar' -Confirm:$false -ErrorAction SilentlyContinue"""; Flags: runhidden waituntilterminated; RunOnceId: "RemoveAutostart"
 
-; Le jeton Discord ne doit pas survivre à la désinstallation.
+; Le jeton Discord ne doit pas survivre à la désinstallation. Pas le dossier entier : la version complète y garde aussi ses
+; notes, son historique et ses réglages, et une désinstallation pour réinstaller ne doit rien faire perdre.
 [UninstallDelete]
-Type: filesandordirs; Name: "{userappdata}\IslandBar"
+Type: files; Name: "{userappdata}\IslandBar\discord.token"
 Type: files; Name: "{app}\*.log"
 
 [Code]

@@ -21,7 +21,8 @@ public class Settings
     public bool QuietFullscreen { get; set; } = true; // ne pas déranger quand Windows signale un plein écran ; absent d'un ancien fichier : vrai
     public string Screen { get; set; } // nom Windows de l'écran choisi ; absent : l'écran principal
     public Point? Bar { get; set; } // milieu de la barre posée à la main ; absent : en haut, au centre de l'écran
-    public Side Side { get; set; } // collée debout contre un côté, à la hauteur de Bar ; None : couchée
+    public Side Side { get; set; } // collée contre un côté, à la hauteur de Bar ; None : libre, couchée
+    public bool FlatOnSide { get; set; } // collée à un côté, elle reste couchée au lieu de se mettre debout
 
     [JsonExtensionData] public Dictionary<string, JsonElement> Others { get; set; } // clés d'une autre version d'IslandBar (même fichier) : réécrites telles quelles
     [JsonIgnore] public bool Unreadable { get; private set; } // fichier présent mais illisible pour l'instant, voir Load

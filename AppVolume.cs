@@ -9,7 +9,8 @@ public record AudioOutput(string Id, string Name);
 // Volume d'une seule application, celui du mélangeur de volume Windows : le volume général n'est jamais modifié.
 static class AppVolume
 {
-    const int eRender = 0, eCapture = 1, eConsole = 0, eMultimedia = 1, eCommunications = 2, DEVICE_STATE_ACTIVE = 1, CLSCTX_ALL = 23, STGM_READ = 0, AudioSessionStateActive = 1;
+    const int eRender = 0, eCapture = 1, eConsole = 0, eMultimedia = 1, eCommunications = 2, DEVICE_STATE_ACTIVE = 1, CLSCTX_ALL = 23, STGM_READ = 0;
+    const int AudioSessionStateActive = 1, AudioSessionStateExpired = 2;
 
     static IMMDeviceEnumerator captureEnumerator;
     static SessionListener listener;
@@ -22,7 +23,63 @@ static class AppVolume
 
     // Les flux de son de l'appli, à garder pour lire et régler son volume sans reparcourir les sessions, voir Capturing
     // pour le coût de ce parcours.
-    public static List<ISimpleAudioVolume> Volumes(string sourceApp) => Sessions(sourceApp).ToList();
+    public static List<ISimpleAudioVolume> Volumes(string sourceApp) => Sessions<ISimpleAudioVolume>(sourceApp).ToList();
+
+    // Mixeur : les applis qui ont un flux de son ouvert, une entrée par processus (Chrome en ouvre plusieurs).
+    // Les flux sont rendus pour être réglés ensuite sans relire les sessions, voir Capturing pour le coût de cette lecture.
+    public static List<(uint Pid, bool Playing, List<ISimpleAudioVolume> Volumes)> Mixer()
+    {
+        var apps = new Dictionary<string, (uint Pid, bool Playing, List<ISimpleAudioVolume> Volumes)>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (control, pid, process) in All())
+        {
+            control.GetState(out var state);
+            if (state == AudioSessionStateExpired || process == "") continue; // appli fermée
+            if (!apps.TryGetValue(process, out var app)) app = (pid, false, []);
+            app.Volumes.Add((ISimpleAudioVolume)control);
+            apps[process] = app with { Playing = app.Playing || state == AudioSessionStateActive };
+        }
+        return apps.Values.ToList();
+    }
+
+    // Tous les flux d'une appli ont le même réglage : on lit le premier, on les règle ensemble.
+    public static (float Level, bool Muted) Read(List<ISimpleAudioVolume> volumes)
+    {
+        volumes[0].GetMasterVolume(out var level);
+        volumes[0].GetMute(out var muted);
+        return (level, muted != 0);
+    }
+
+    // Un flux mort (sortie débranchée) n'empêche pas de régler les autres ; l'erreur ne remonte que si aucun n'a répondu.
+    public static void Write(List<ISimpleAudioVolume> volumes, float level, bool muted)
+    {
+        var context = Guid.Empty;
+        var failed = 0;
+        foreach (var volume in volumes)
+        {
+            try
+            {
+                volume.SetMasterVolume(level, ref context);
+                volume.SetMute(muted ? 1 : 0, ref context);
+            }
+            catch (COMException) when (++failed < volumes.Count) { }
+        }
+    }
+
+    // Le flux le plus fort, de 0 à 1 ; null s'il n'y a aucun compteur ou qu'aucun ne répond plus (appli fermée).
+    public static float? Peak(List<IAudioMeterInformation> meters)
+    {
+        float? peak = null;
+        foreach (var meter in meters)
+        {
+            try
+            {
+                meter.GetPeakValue(out var value);
+                peak = Math.Max(peak ?? 0, value);
+            }
+            catch (COMException) { } // flux fermé
+        }
+        return peak;
+    }
 
     // sourceApp vaut par exemple "Chrome", "Spotify.exe" ou "SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify".
     public static string ProcessOf(string sourceApp)
@@ -72,8 +129,12 @@ static class AppVolume
         finally { PropVariantClear(ref value); }
     }
 
+    // Le volume et le compteur sont deux faces de la même session.
+    static IEnumerable<T> Sessions<T>(string sourceApp) =>
+        All().Where(session => Matches(sourceApp, session.Process)).Select(session => (T)session.Control);
+
     // Parcourt toutes les sorties actives : une app peut être routée ailleurs que sur la sortie par défaut.
-    static IEnumerable<ISimpleAudioVolume> Sessions(string sourceApp)
+    static IEnumerable<(IAudioSessionControl2 Control, uint Pid, string Process)> All()
     {
         var enumerator = (IMMDeviceEnumerator)new MMDeviceEnumerator();
         enumerator.EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE, out var devices);
@@ -86,7 +147,7 @@ static class AppVolume
             {
                 sessions.GetSession(s, out var control);
                 control.GetProcessId(out var pid);
-                if (Matches(sourceApp, ProcessName(pid))) yield return (ISimpleAudioVolume)control;
+                yield return (control, pid, ProcessName(pid));
             }
         }
     }
@@ -338,10 +399,19 @@ static class AppVolume
         void GetProcessId(out uint pid);
     }
 
+    // Seule la première méthode sert : les suivantes de la vtable ne sont pas déclarées.
+    [ComImport, Guid("C02216F6-8C67-4B5B-9D00-D008E73E0064"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    internal interface IAudioMeterInformation
+    {
+        void GetPeakValue(out float peak);
+    }
+
     [ComImport, Guid("87CE5498-68D6-44E5-9215-6DA47EF883D8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     internal interface ISimpleAudioVolume
     {
         void SetMasterVolume(float level, ref Guid context);
         void GetMasterVolume(out float level);
+        void SetMute(int muted, ref Guid context);
+        void GetMute(out int muted);
     }
 }

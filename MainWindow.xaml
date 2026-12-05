@@ -13,6 +13,8 @@
         <SolidColorBrush x:Key="Faint" Color="#59FFFFFF"/>
         <SolidColorBrush x:Key="Blurple" Color="#5865F2"/>
         <SolidColorBrush x:Key="QuietBlue" Color="#A5C8FF"/>
+        <SolidColorBrush x:Key="Speaking" Color="#23A55A"/>
+        <SolidColorBrush x:Key="Cut" Color="#F23F43"/>
         <BooleanToVisibilityConverter x:Key="WhenTrue"/>
 
         <Style x:Key="Tick" TargetType="Rectangle">
@@ -154,7 +156,9 @@
             </Button>
         </DataTemplate>
 
-        <!-- Page des réglages : groupes titrés, cartes, filets entre les lignes. -->
+        <!-- Page des réglages : groupes titrés, cartes, filets entre les lignes, interrupteurs. -->
+        <SolidColorBrush x:Key="SwitchOn" Color="#30D158"/>
+
         <Style x:Key="Group" TargetType="TextBlock">
             <Setter Property="FontSize" Value="10.5"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
@@ -205,6 +209,61 @@
             </Setter>
         </Style>
 
+        <!-- Jauge de l'onglet Performances et du mixeur : la couleur vient de Foreground. -->
+        <Style x:Key="Gauge" TargetType="ProgressBar">
+            <Setter Property="Height" Value="6"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Background" Value="#33FFFFFF"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ProgressBar">
+                        <Grid>
+                            <Rectangle x:Name="PART_Track" Fill="{TemplateBinding Background}" RadiusX="3" RadiusY="3"/>
+                            <Rectangle x:Name="PART_Indicator" Fill="{TemplateBinding Foreground}" RadiusX="3" RadiusY="3" HorizontalAlignment="Left"/>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Message sous un quota ou dans le mixeur (chargement, erreur, date du relevé) : caché quand il est vide. -->
+        <Style x:Key="Status" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Foreground" Value="{StaticResource Faint}"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Margin" Value="0,2,0,0"/>
+            <Style.Triggers>
+                <Trigger Property="Text" Value="">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- Ligne à interrupteur : vert allumé, gris éteint, toute la ligne cliquable ; Hint en gris dessous s'il y en a un.
+             L'état vient seulement de On : aucun état gardé dans la ligne, qui suit donc toujours le réglage. -->
+        <DataTemplate x:Key="SwitchRow">
+            <Button Style="{StaticResource Setting}" Click="ChoiceClick" AutomationProperties.Name="{Binding Name}" AutomationProperties.ItemStatus="{Binding State}">
+                <DockPanel>
+                    <Border x:Name="Track" DockPanel.Dock="Right" Width="30" Height="18" CornerRadius="9" Background="#40FFFFFF" VerticalAlignment="Center" Margin="14,0,0,0">
+                        <Ellipse x:Name="Knob" Width="14" Height="14" Fill="White" HorizontalAlignment="Left" Margin="2,0"/>
+                    </Border>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock x:Name="Hint" Text="{Binding Hint}" FontSize="11" Foreground="{StaticResource Dim}" TextTrimming="CharacterEllipsis" Margin="0,1,0,0"/>
+                    </StackPanel>
+                </DockPanel>
+            </Button>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding On}" Value="True">
+                    <Setter TargetName="Track" Property="Background" Value="{StaticResource SwitchOn}"/>
+                    <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Hint}" Value="{x:Null}">
+                    <Setter TargetName="Hint" Property="Visibility" Value="Collapsed"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
         <Style x:Key="Icon" TargetType="Button" BasedOn="{StaticResource Flat}">
             <Setter Property="Width" Value="38"/>
             <Setter Property="Height" Value="38"/>
@@ -219,6 +278,61 @@
             <Setter Property="Fill" Value="White"/>
             <Setter Property="RenderTransformOrigin" Value="0.5,0.5"/>
         </Style>
+
+        <!-- Une appli du mixeur (onglet de la complète, section dépliable de la Lite), voir MainWindow.Mixer.
+             Les applis qui jouent en ce moment ressortent ; les autres ont seulement un flux ouvert. -->
+        <DataTemplate x:Key="MixRow">
+            <Grid Margin="0,4">
+                <Grid.Style>
+                    <Style TargetType="Grid">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Playing}" Value="False">
+                                <Setter Property="Opacity" Value=".6"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Grid.Style>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition/>
+                    <ColumnDefinition Width="40"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Grid Width="28" Height="28" VerticalAlignment="Center">
+                    <Ellipse Fill="#2EFFFFFF"/>
+                    <TextBlock Text="{Binding Initial}" FontWeight="SemiBold" FontSize="12.5" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    <Image Source="{Binding Icon}" Width="24" Height="24"/>
+                </Grid>
+                <StackPanel Grid.Column="1" Margin="11,0,8,0" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Name}" FontSize="12.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                    <Grid Height="16" Background="Transparent" Cursor="Hand" MouseLeftButtonDown="MixDown" MouseMove="MixDrag" MouseLeftButtonUp="MixUp">
+                        <ProgressBar Maximum="1" Value="{Binding Level, Mode=OneWay}" IsHitTestVisible="False" VerticalAlignment="Center">
+                            <ProgressBar.Style>
+                                <Style TargetType="ProgressBar" BasedOn="{StaticResource Gauge}">
+                                    <Setter Property="Foreground" Value="White"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Muted}" Value="True">
+                                            <Setter Property="Foreground" Value="{StaticResource Faint}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </ProgressBar.Style>
+                        </ProgressBar>
+                        <!-- Le son que l'appli produit à l'instant, en vert dans son volume : celle qui bouge est celle qu'on entend -->
+                        <ProgressBar Style="{StaticResource Gauge}" Maximum="1" Value="{Binding Sound, Mode=OneWay}" IsHitTestVisible="False" VerticalAlignment="Center"
+                                     Background="Transparent" Foreground="{StaticResource Speaking}"/>
+                    </Grid>
+                </StackPanel>
+                <TextBlock Grid.Column="2" Text="{Binding Percent}" FontSize="11" Foreground="{StaticResource Dim}" TextAlignment="Right" VerticalAlignment="Center"/>
+                <Button Grid.Column="3" Style="{StaticResource Icon}" Width="34" Height="34" Margin="4,0,0,0" Click="MixMute" ToolTip="{x:Static local:Strings.MuteApp}">
+                    <Grid Width="15" Height="15">
+                        <Path Fill="White" Stretch="Uniform" Data="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z"/>
+                        <Path Data="M0 0L1 1" Stretch="Fill" Stroke="{StaticResource Cut}" StrokeThickness="2.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                              Visibility="{Binding Muted, Converter={StaticResource WhenTrue}}"/>
+                    </Grid>
+                </Button>
+            </Grid>
+        </DataTemplate>
 
         <DataTemplate x:Key="NoteRow">
             <Grid Margin="0,5">
@@ -386,6 +500,33 @@
                     </ScrollViewer>
                 </Border>
 
+                <!-- Mixeur : le volume de chaque appli qui a du son ouvert, déplié sous la musique, relu à chaque ouverture. Voir MainWindow.Mixer -->
+                <Button Style="{StaticResource Row}" Margin="8,3,8,0" Click="MixClick">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="38"/>
+                            <ColumnDefinition/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Path Fill="{StaticResource Dim}" Data="M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z"
+                              Stretch="Uniform" Width="14" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="1" Text="{x:Static local:Strings.MixTab}" FontSize="11.5" Foreground="{StaticResource Dim}" VerticalAlignment="Center"/>
+                        <Path Grid.Column="2" Data="M6 9l6 6 6-6" Stroke="{StaticResource Dim}" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                              Stretch="Uniform" Width="10" Margin="8,0,0,0" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+                            <Path.RenderTransform>
+                                <RotateTransform x:Name="MixChevron"/>
+                            </Path.RenderTransform>
+                        </Path>
+                    </Grid>
+                </Button>
+
+                <StackPanel x:Name="MixTab" Margin="18,4,12,0" Visibility="Collapsed">
+                    <ScrollViewer MaxHeight="224" VerticalScrollBarVisibility="Hidden" Focusable="False">
+                        <ItemsControl x:Name="MixList" ItemTemplate="{StaticResource MixRow}" Focusable="False"/>
+                    </ScrollViewer>
+                    <TextBlock x:Name="NoMixText" Style="{StaticResource Status}" Text="{x:Static local:Strings.NoMix}" Visibility="Collapsed"/>
+                </StackPanel>
+
                 <Rectangle Height="0.5" Fill="#2EFFFFFF" Margin="18,12,18,0"/>
 
                 <DockPanel Margin="18,9,12,3">
@@ -418,18 +559,20 @@
                         </StackPanel>
                     </Border>
 
-                    <!-- Un seul écran : le groupe entier disparaît -->
-                    <StackPanel x:Name="ScreenChoice" Visibility="Collapsed">
-                        <TextBlock Style="{StaticResource Group}" Text="{x:Static local:Strings.GroupSystem}"/>
-                        <Border Style="{StaticResource Card}">
-                            <StackPanel>
+                    <TextBlock Style="{StaticResource Group}" Text="{x:Static local:Strings.GroupSystem}"/>
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <!-- Un seul écran : la ligne disparaît avec son filet -->
+                            <StackPanel x:Name="ScreenChoice" Visibility="Collapsed">
                                 <ToggleButton x:Name="ScreenHeader" Style="{StaticResource Section}" Content="{x:Static local:Strings.ScreenLabel}" Click="SectionClick"/>
                                 <Border Style="{StaticResource Inset}" Visibility="{Binding IsChecked, ElementName=ScreenHeader, Converter={StaticResource WhenTrue}}">
                                     <ItemsControl x:Name="ScreenList" ItemTemplate="{StaticResource ChoiceRow}" Focusable="False"/>
                                 </Border>
+                                <Rectangle Style="{StaticResource Rule}"/>
                             </StackPanel>
-                        </Border>
-                    </StackPanel>
+                            <ContentControl x:Name="SideRow" ContentTemplate="{StaticResource SwitchRow}" Focusable="False"/>
+                        </StackPanel>
+                    </Border>
 
                     <Border Style="{StaticResource Card}" Margin="10,12,10,0">
                         <Button Style="{StaticResource Setting}" Click="Quit" HorizontalContentAlignment="Center">
@@ -439,14 +582,12 @@
                 </StackPanel>
 
                 <StackPanel x:Name="NotesSection">
-                    <TextBlock x:Name="Empty" Text="{x:Static local:Strings.NoNotifications}" FontSize="13" Foreground="{StaticResource Faint}" Margin="18,6,18,8" TextWrapping="Wrap"/>
+                    <TextBlock x:Name="Empty" Visibility="Collapsed" FontSize="13" Foreground="{StaticResource Faint}" Margin="18,6,18,8" TextWrapping="Wrap"/>
                     <ScrollViewer MaxHeight="184" VerticalScrollBarVisibility="Hidden" Margin="18,0" Focusable="False">
                         <ItemsControl x:Name="NoteList" ItemTemplate="{StaticResource NoteRow}" Cursor="Hand" MouseLeftButtonUp="NoteClick" Focusable="False"/>
                     </ScrollViewer>
-
-                    <TextBlock Text="{x:Static local:Strings.Help}"
-                               FontSize="10.5" Foreground="{StaticResource Faint}" TextAlignment="Center" Margin="12,9,12,14"/>
                 </StackPanel>
+                <Border Height="10"/> <!-- marge du bas, laissée par l'aide des raccourcis retirée -->
             </StackPanel>
         </Grid>
     </Border>

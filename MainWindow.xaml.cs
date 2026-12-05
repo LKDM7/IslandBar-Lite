@@ -48,7 +48,11 @@ public record Note(string Title, string Body, DateTime When)
             part.StartsWith(process, StringComparison.OrdinalIgnoreCase) && (part.Length == process.Length || !char.IsLower(part[process.Length])));
 }
 
-public record Choice(string Name, bool On, Action Pick);
+// Hint : précision en gris sous le nom, sur les lignes à interrupteur. State : lu par le lecteur d'écran.
+public record Choice(string Name, bool On, Action Pick, string Hint = null)
+{
+    public string State => On ? Strings.On : Strings.Off;
+}
 
 public partial class MainWindow : Window
 {
@@ -73,7 +77,7 @@ public partial class MainWindow : Window
     static readonly Geometry PlayGeometry = Geometry.Parse("M7 4.5v15l12.5-7.5z");
     static readonly Geometry PauseGeometry = Geometry.Parse("M6 4.5h4.5v15H6zM13.5 4.5H18v15h-4.5z");
     static readonly Brush NoArt = new SolidColorBrush(Color.FromRgb(0x2A, 0x2A, 0x2E));
-    static readonly Brush GearOpen = new SolidColorBrush(Color.FromArgb(0x2E, 0xFF, 0xFF, 0xFF)); // engrenage des réglages ouverts
+    static readonly Brush GearOpen = new SolidColorBrush(Color.FromArgb(0x2E, 0xFF, 0xFF, 0xFF)); // engrenage des réglages ouverts, comme un onglet choisi
     static readonly string LogPath = Path.Combine(AppContext.BaseDirectory, "IslandBar.log");
     static readonly string OldLog = Path.ChangeExtension(LogPath, ".old.log");
     const long MaxLog = 1 << 20;
@@ -81,6 +85,7 @@ public partial class MainWindow : Window
     const int FullCheckEvery = 60; // relevé de secours, voir NotificationsMoved
     const int TrackCheckEvery = 5; // relecture de secours du titre, voir ReadMusic
     static readonly TimeSpan PlayerTimeout = TimeSpan.FromSeconds(3); // un lecteur figé ne doit pas bloquer les notifications
+    static readonly TimeSpan RereadFor = TimeSpan.FromMinutes(2); // voir PollNotifications
 
     readonly ObservableCollection<Note> notes = [];
     readonly HashSet<uint> seen = [];
@@ -145,14 +150,14 @@ public partial class MainWindow : Window
         var scale = Scale(monitors);
         var screen = Chosen(monitors);
         var up = false;
-        var docked = settings.Side != Side.None && settings.Bar != null;
+        docked = settings.Side != Side.None && settings.Bar != null;
         if (docked) (Left, Top, anchor, room) = Monitors.Docked(screen, settings.Bar.Value.Y, new(Width, Height), settings.Side == Side.Right, scale);
         else
         {
             (Left, Top) = Monitors.Place(screen, Width, scale);
             if (settings.Bar is { } bar) (Left, Top, up) = Monitors.Moved(screen, bar, new(Width, Height), BarEdge, scale);
         }
-        Orient(docked);
+        Orient(docked && !settings.FlatOnSide);
         Pill.HorizontalAlignment = !docked ? HorizontalAlignment.Center : settings.Side == Side.Left ? HorizontalAlignment.Left : HorizontalAlignment.Right;
         Pill.VerticalAlignment = up ? VerticalAlignment.Bottom : VerticalAlignment.Top;
         if (docked) PlacePill();
@@ -173,9 +178,14 @@ public partial class MainWindow : Window
 
     async void OnLoaded(object sender, RoutedEventArgs e)
     {
+        try
+        {
+            // Réglages illisibles : couper sans pouvoir l'enregistrer, c'est perdre ces bannières après un arrêt brutal.
+            if (!settings.Unreadable) settings.SetBanners(show: false); // l'île prend le relais tant qu'elle tourne, voir Quit
+        }
+        catch (Exception ex) { Log(ex); } // registre ou réglages inaccessibles : Windows garde ses bannières, l'île écoute quand même
         await Safe(async () =>
         {
-            settings.SetBanners(show: false); // l'île prend le relais tant qu'elle tourne, voir Quit
             var windows = UserNotificationListener.Current;
             if (await windows.RequestAccessAsync() == UserNotificationListenerAccessStatus.Allowed) listener = windows;
         });
@@ -218,7 +228,7 @@ public partial class MainWindow : Window
         toast = null;
         SetNoActivate(false);
         Activate();
-        volumes = null; // un flux a pu s'ouvrir ou se fermer depuis la dernière fois
+        ForgetVolumes(); // un flux a pu s'ouvrir ou se fermer depuis la dernière fois
         RefreshVolume();
         RefreshOutput();
         Apply();
@@ -314,10 +324,10 @@ public partial class MainWindow : Window
         if (!dragged) return;
         var monitors = Monitors.All();
         var scale = Scale(monitors);
-        // Le milieu de la barre fermée là où on la lâche : debout, son ancre a suivi la fenêtre ; couchée, le repère
+        // Le milieu de la barre fermée là où on la lâche : collée à un côté, son ancre a suivi la fenêtre ; libre, le repère
         // habituel à BarEdge du bord de la fenêtre.
         var (from, to) = BarSpan();
-        var bar = new Point((from + to) / 2, upright ? Top + anchor
+        var bar = new Point((from + to) / 2, docked ? Top + anchor
             : Pill.VerticalAlignment == VerticalAlignment.Bottom ? Top + Height - BarEdge : Top + BarEdge);
         var screen = Monitors.Nearest(monitors, bar.X * scale, bar.Y * scale);
         var home = Monitors.Place(screen, Width, scale);
@@ -389,10 +399,13 @@ public partial class MainWindow : Window
         if (!settingsOpen) QuietHeader.IsChecked = ScreenHeader.IsChecked = AppsHeader.IsChecked = false;
         // Les réglages prennent la place des notifications ; l'en-tête devient « Réglages », voir Apply.
         NotesSection.Visibility = ClearButton.Visibility = settingsOpen ? Visibility.Collapsed : Visibility.Visible;
+        MixTab.Visibility = open == MixTab ? Visibility.Visible : Visibility.Collapsed;
         GearButton.Background = settingsOpen ? GearOpen : Brushes.Transparent;
         OutputChevron.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation(open == OutputMenu ? 180 : 0, TimeSpan.FromMilliseconds(180)));
         if (open == OutputMenu) FillOutputs();
         if (open == SettingsMenu) FillSettings();
+        MixChevron.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation(open == MixTab ? 180 : 0, TimeSpan.FromMilliseconds(180)));
+        if (open == MixTab) RefreshMixer();
         Apply();
     }
 
@@ -441,6 +454,12 @@ public partial class MainWindow : Window
             new Choice(Strings.Always, settings.Quiet, ToggleQuiet),
             new Choice(Strings.InFullScreen, settings.QuietFullscreen, ToggleQuietFullscreen),
         };
+        SideRow.Content = new Choice(Strings.FlatOnSide, settings.FlatOnSide, () =>
+        {
+            settings.FlatOnSide = !settings.FlatOnSide;
+            SaveSettings();
+            Center(); // déjà collée à un côté : elle change de forme tout de suite
+        }, Strings.FlatOnSideHint);
         var monitors = Monitors.All();
         ScreenChoice.Visibility = monitors.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
         var chosen = Chosen(monitors);
@@ -505,7 +524,7 @@ public partial class MainWindow : Window
         var badge = notes.Count > 0 && !quiet;
         Badge.Visibility = badge ? Visibility.Visible : Visibility.Collapsed;
         BadgeText.Text = notes.Sum(n => n.Count).ToString();
-        Empty.Visibility = notes.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
+        Empty.Visibility = Empty.Text != "" ? Visibility.Visible : Visibility.Collapsed; // texte seulement si l'accès est refusé
         var settingsOpen = SettingsMenu.Visibility == Visibility.Visible;
         NotesHeader.Text = settingsOpen ? Strings.Settings : quiet ? Strings.NotificationsQuiet : Strings.Notifications;
         NotesHeader.Foreground = (Brush)FindResource(quiet && !settingsOpen ? "QuietBlue" : "Dim");
@@ -735,7 +754,7 @@ public partial class MainWindow : Window
         var wasPlaying = playing;
         session = players.FirstOrDefault(IsPlaying) ?? media.GetCurrentSession();
         playing = session != null && IsPlaying(session);
-        if (playing != wasPlaying) volumes = null; // un flux de son s'ouvre ou se ferme avec la lecture, voir RefreshVolume
+        if (playing != wasPlaying) ForgetVolumes(); // un flux de son s'ouvre ou se ferme avec la lecture, voir RefreshVolume
         BigArt.Cursor = session != null ? Cursors.Hand : null;
         PlayIcon.Data = playing ? PauseGeometry : PlayGeometry;
 
@@ -768,7 +787,11 @@ public partial class MainWindow : Window
         if (key != trackKey || BigArt.Fill == NoArt || retitled)
         {
             var next = key != trackKey;
-            if (next) (artTries, volumes) = (0, null); // autre morceau, peut-être un autre onglet : autre flux de son
+            if (next) // autre morceau, peut-être un autre onglet : autre flux de son
+            {
+                artTries = 0;
+                ForgetVolumes();
+            }
             trackKey = key;
             TrackTitle.Text = MiniTitle.Text = track.Title;
             TrackArtist.Text = track.Artist;
@@ -921,7 +944,13 @@ public partial class MainWindow : Window
                     var texts = n.Notification.Visual.GetBinding(KnownNotificationBindings.ToastGeneric).GetTextElements().Select(t => t.Text).ToList();
                     Show(Note.From(texts, n.CreationTime.LocalDateTime, name) with { AppId = id, Ids = [n.Id], Avatar = LoadAvatar(n.Id), Tag = IsDiscord(id) ? LoadTag(n.Id) : null });
                 }
-                catch (Exception ex) { Log(ex); }
+                catch (Exception ex)
+                {
+                    Log(ex);
+                    // Lue trop tôt, Windows l'écrivait encore : elle sera relue aux prochains relevés. Tant qu'elle est
+                    // récente seulement, sinon une notification vraiment illisible serait relue et journalisée sans fin.
+                    if (DateTimeOffset.Now - n.CreationTime < RereadFor) seen.Remove(n.Id);
+                }
             }
             seen.IntersectWith(current.Select(n => n.Id)); // sortie du centre de notifications, une notification n'y revient jamais
             firstNotificationPoll = false;
@@ -967,13 +996,21 @@ public partial class MainWindow : Window
         if (settings.Apps.TryGetValue(id, out var app))
         {
             if (app.Name != null) return app.Show;
-            settings.Apps[id] = app with { Name = name }; // enregistrée sans nom par une autre version : le menu peut maintenant la montrer
-            SaveSettings();
+            // Prise sans nom (au démarrage, ou par l'autre version) : le menu peut maintenant la montrer.
+            settings.Apps[id] = app with { Name = name };
+            SaveSettings(); // pas Save : une erreur d'écriture ferait perdre cette notification
             return app.Show;
         }
         settings.Apps[id] = new(name, true, Settings.BannerOff(id));
-        Settings.SetBanner(id, show: false);
-        SaveSettings(); // pas Save : une erreur d'écriture ferait perdre cette notification, sa bannière déjà coupée
+        // Enregistrée avant de couper sa bannière : après un arrêt brutal, --restore-banners doit la connaître. Réglages
+        // illisibles ou écriture ratée : Windows garde sa bannière, et la notification s'affiche quand même dans l'île.
+        try
+        {
+            settings.Save();
+            if (!settings.Unreadable) Settings.SetBanner(id, show: false);
+        }
+        catch (Exception ex) { Log(ex); }
+        FillSettings();
         return true;
     }
 
@@ -1019,9 +1056,11 @@ public partial class MainWindow : Window
     {
         var window = GetForegroundWindow();
         if (window == foregroundWindow) return foregroundName;
+        GetWindowThreadProcessId(window, out var pid);
+        // L'île elle-même (panneau ouvert, éditeur de capture) : revenir ensuite à l'appli n'est pas l'ouvrir, ses notifications restent.
+        if (pid == Environment.ProcessId) return foregroundName;
         foregroundSince = foregroundKnown ? DateTime.Now : DateTime.MinValue;
         foregroundKnown = true;
-        GetWindowThreadProcessId(window, out var pid);
         (foregroundWindow, foregroundName) = (window, AppVolume.ProcessName(pid));
         return foregroundName;
     }
@@ -1150,14 +1189,28 @@ public partial class MainWindow : Window
     // Les flux du lecteur sont cherchés une fois (ouverture du panneau, autre morceau, lecture ou pause) puis gardés :
     // parcourir les sessions audio à chaque seconde, ou à chaque pixel du curseur, coûte de la mémoire à Windows.
     List<AppVolume.ISimpleAudioVolume> volumes;
+    int volumeMisses; // recherches vides d'affilée, voir Volumes
 
     // Une recherche sans résultat n'est pas gardée : le flux s'ouvre parfois un instant après le début de la lecture.
+    // Trois au plus jusqu'au prochain changement : un lecteur dont le nom d'appli n'est pas un processus (Lecteur multimédia)
+    // ferait sinon parcourir toutes les sessions audio à chaque seconde.
     List<AppVolume.ISimpleAudioVolume> Volumes()
     {
-        if (volumes != null || session == null) return volumes ?? [];
+        if (volumes != null || session == null || volumeMisses >= 3) return volumes ?? [];
         var found = AppVolume.Volumes(session.SourceAppUserModelId);
-        if (found.Count > 0) volumes = found;
+        if (found.Count > 0) (volumes, volumeMisses) = (found, 0);
+        else volumeMisses++;
         return found;
+    }
+
+    // Lecture, morceau ou sortie qui change, flux fermé : les flux du lecteur sont à rechercher.
+    void ForgetVolumes() => (volumes, volumeMisses) = (null, 0);
+
+    // L'appli ouvre son flux sur la nouvelle sortie un instant après le changement : le volume (et l'égaliseur) le recherchent alors.
+    async void OutputMoved()
+    {
+        await Task.Delay(TimeSpan.FromSeconds(1));
+        ForgetVolumes();
     }
 
     void RefreshVolume()
@@ -1173,7 +1226,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex) when (ex is COMException or InvalidCastException)
         {
-            volumes = null; // flux fermé : recherché au passage suivant
+            ForgetVolumes(); // flux fermé : recherché au passage suivant
             Log(ex);
         }
         VolumeRow.Visibility = level == null ? Visibility.Collapsed : Visibility.Visible;
@@ -1191,14 +1244,10 @@ public partial class MainWindow : Window
         if (session == null || VolumeRow.Visibility != Visibility.Visible) return;
         level = Math.Clamp(level, 0, 1);
         ShowVolume(level);
-        try
-        {
-            var context = Guid.Empty;
-            foreach (var volume in Volumes()) volume.SetMasterVolume((float)level, ref context);
-        }
+        try { AppVolume.Write(Volumes(), (float)level, muted: false); } // comme le mixeur : bouger le curseur remet le son
         catch (Exception ex) when (ex is COMException or InvalidCastException)
         {
-            volumes = null;
+            ForgetVolumes();
             Log(ex);
         }
     }
@@ -1242,6 +1291,7 @@ public partial class MainWindow : Window
         try
         {
             AppVolume.SetDefaultOutput(output.Id);
+            OutputMoved();
             OutputText.Text = output.Name;
             Unfold(OutputMenu);
         }

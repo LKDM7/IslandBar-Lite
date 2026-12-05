@@ -47,15 +47,22 @@ static class Sensors
 
     static List<string> Names(uint[] pids) => pids.Select(AppName).Where(name => name != null).Distinct().ToList();
 
-    public static string AppName(uint pid)
+    public static string AppName(uint pid) => App(pid).Name;
+
+    // Le nom affiché de l'appli et son exe (pour son icône) ; nom null si elle est déjà fermée.
+    public static (string Name, string Path) App(uint pid)
     {
         try
         {
             using var process = Process.GetProcessById((int)pid);
-            try { return process.MainModule?.FileVersionInfo.FileDescription is { Length: > 0 } name ? name : process.ProcessName; }
-            catch (Win32Exception) { return process.ProcessName; } // processus protégé, le nom court suffit
+            try
+            {
+                var module = process.MainModule;
+                return (module?.FileVersionInfo.FileDescription is { Length: > 0 } name ? name : process.ProcessName, module?.FileName);
+            }
+            catch (Exception ex) when (ex is Win32Exception or System.IO.FileNotFoundException) { return (process.ProcessName, null); } // processus protégé, ou exe remplacé par une mise à jour : le nom court suffit
         }
-        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException) { return null; } // déjà fermé
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException) { return (null, null); } // déjà fermé
     }
 
     class Report : IMFSensorActivitiesReportCallback

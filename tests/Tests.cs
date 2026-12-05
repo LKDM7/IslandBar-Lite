@@ -47,6 +47,7 @@ static class Tests
             && !JsonSerializer.Deserialize<Settings>("{\"Apps\":{}}").Quiet
             && Settings.Parse("{\"Apps\":{}}").QuietFullscreen // fichier d'avant le réglage : comportement inchangé
             && !Settings.Parse(JsonSerializer.Serialize(new Settings { QuietFullscreen = false })).QuietFullscreen
+            && MixRow.Loudness(1) == 1 && MixRow.Loudness(0) == 0 && MixRow.Loudness(.0005) == 0 && Math.Abs(MixRow.Loudness(.0316) - .5) < .001 // mixeur : −30 dB à mi-jauge
             && MainWindow.Clock(TimeSpan.FromSeconds(3725)) == "62:05"
             && Avatars.PathIn(@"<toast><visual><binding><image placement='appLogoOverride' src='C:\Temp/a.png' /></binding></visual></toast>") == @"C:\Temp\a.png"
             && Avatars.PathIn("<toast><visual><binding><image src='file:///C:/Temp/a.png' /></binding></visual></toast>") == @"C:\Temp\a.png"
@@ -110,6 +111,7 @@ static class Tests
             && Monitors.PillTop(660, 96, 672, 700) == 570 // écran utile plus bas que la fenêtre : la barre reste au-dessus de la barre des tâches
             && Monitors.PillTop(300, 900, 672, 700) == 6 // panneau plus haut que la place : collé en haut
             && Settings.Parse("{}").Side == Side.None
+            && !Settings.Parse("{}").FlatOnSide // par défaut, debout sur les côtés
             && Settings.Parse(JsonSerializer.Serialize(new Settings { Side = Side.Right, Bar = new(10, 20) })) is { Side: Side.Right, Bar: { } docked } && docked == new Point(10, 20)
             && Monitors.Nearest([main, side], -100, 500) == side
             && Monitors.Nearest([main, side], 100, 500) == main
