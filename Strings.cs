@@ -42,6 +42,11 @@ public static class Strings
     public static string HotkeyTaken => T("Ctrl + Alt + ² est déjà pris (IslandBar Lite tourne peut-être déjà).", "Ctrl + Alt + the key left of 1 is already taken (IslandBar Lite may already be running).");
 
     public static string VersionAvailable(string version) => T($"Version {version} disponible", $"Version {version} available");
+    public static string CheckUpdates => T("Rechercher une mise à jour", "Check for updates");
+    public static string Checking => T("Recherche…", "Checking…");
+    public static string UpToDate(string version) => T($"{version} · à jour", $"{version} · up to date");
+    public static string CheckFailed => T("Impossible de vérifier", "Couldn't check");
+    public static string InstallVersion(string version) => T($"Installer la version {version}", $"Install version {version}");
     public static string Percent(double value) => French ? $"{value:0} %" : $"{value:0}%";
     public static string Microphone(string apps) => T($"Micro : {apps}", $"Microphone: {apps}");
     public static string Camera(string apps) => T($"Caméra : {apps}", $"Camera: {apps}");

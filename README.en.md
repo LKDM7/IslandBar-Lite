@@ -25,7 +25,7 @@ A minimal Dynamic Island style bar for Windows 11. It stays invisible until ther
 - **Do not disturb:** during a full-screen game, video or presentation, or on request from the settings, notifications are no longer shown. They are kept and come back in the badge afterwards. To keep them during games, untick "In full screen" in Settings › Do not disturb.
 - **Screen choice:** with several screens, the settings let you pick the one that shows the bar.
 - **Movable bar:** hold the click on the bar, or on the panel background, then drag it. Its position is kept, and in the lower half of the screen the panel opens upward. Dropped against the left or right edge, it stands upright (or stays horizontal with the "Horizontal bar on the sides" setting), and the bubble and the panel open inward, at the height where you dropped it. To put it back at the top center, drop it near that spot or pick its screen in the settings.
-- **Updates:** IslandBar Lite looks for new versions in the Releases and tells you with a notification. One click installs it and restarts it.
+- **Updates:** IslandBar Lite looks for new versions in the Releases and tells you with a notification. One click installs it and restarts it. To check right away: Settings › Check for updates.
 - **Out of the way:** with nothing to show, the bar is invisible and clicks go through it. It never takes the focus unless you open it.
 - **Languages:** the interface is in French if Windows is in French, in English otherwise.
 

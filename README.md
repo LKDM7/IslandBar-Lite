@@ -25,7 +25,7 @@ Une barre minimale façon Dynamic Island pour Windows 11. Elle reste invisible t
 - **Ne pas déranger :** pendant un jeu, une vidéo ou une présentation en plein écran, ou à la demande depuis les réglages, les notifications ne s'affichent plus. Elles sont gardées et reviennent dans le badge à la fin. Pour les garder pendant les jeux, décoche « En plein écran » dans Réglages › Ne pas déranger.
 - **Choix de l'écran :** avec plusieurs écrans, les réglages permettent de choisir celui où s'affiche la barre.
 - **Barre déplaçable :** maintiens le clic sur la barre, ou sur le fond du panneau, puis fais-la glisser. Sa place est gardée, et dans la moitié basse de l'écran le panneau s'ouvre vers le haut. Posée contre le bord gauche ou droit, elle se met debout (ou reste horizontale avec le réglage « Barre horizontale sur les côtés »), et la bulle comme le panneau s'ouvrent vers l'intérieur, à la hauteur où tu l'as lâchée. Pour la remettre en haut au centre, repose-la près de cet endroit ou choisis son écran dans les réglages.
-- **Mises à jour :** IslandBar Lite cherche les nouvelles versions dans les Releases et le signale par une notification. Un clic l'installe et la relance.
+- **Mises à jour :** IslandBar Lite cherche les nouvelles versions dans les Releases et le signale par une notification. Un clic l'installe et la relance. Pour chercher tout de suite : Réglages › Rechercher une mise à jour.
 - **Discrétion :** sans rien à afficher, la barre est invisible et les clics passent au travers. Elle ne vole jamais le focus, sauf quand tu l'ouvres.
 - **Langues :** l'interface est en français si Windows est en français, en anglais sinon.
 

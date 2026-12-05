@@ -571,6 +571,14 @@
                                 <Rectangle Style="{StaticResource Rule}"/>
                             </StackPanel>
                             <ContentControl x:Name="SideRow" ContentTemplate="{StaticResource SwitchRow}" Focusable="False"/>
+                            <Rectangle Style="{StaticResource Rule}"/>
+                            <!-- Cherche une version plus récente sans attendre le relevé des 6 heures, voir UpdateClick -->
+                            <Button Style="{StaticResource Setting}" Click="UpdateClick" AutomationProperties.Name="{Binding Text, ElementName=UpdateLabel}">
+                                <DockPanel>
+                                    <TextBlock x:Name="VersionText" DockPanel.Dock="Right" Foreground="{StaticResource Dim}" Margin="14,0,0,0"/>
+                                    <TextBlock x:Name="UpdateLabel" Text="{x:Static local:Strings.CheckUpdates}" TextTrimming="CharacterEllipsis"/>
+                                </DockPanel>
+                            </Button>
                         </StackPanel>
                     </Border>
 

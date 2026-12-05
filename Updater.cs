@@ -26,15 +26,14 @@ static class Updater
 
     public static Version Current => typeof(Updater).Assembly.GetName().Version;
 
-    // null tant qu'il n'y a rien de neuf, y compris hors ligne ou si le dépôt est privé (404).
+    // null s'il n'y a rien de plus récent. Hors ligne, GitHub qui refuse ou ne répond pas : HttpRequestException ou
+    // TaskCanceledException, pour que le bouton des réglages ne dise pas « à jour » sans avoir pu vérifier.
     public static async Task<Release> Check()
     {
-        try
-        {
-            using var response = await Http.GetAsync(Latest);
-            return response.IsSuccessStatusCode ? Parse(await response.Content.ReadAsStringAsync(), Current) : null;
-        }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException) { return null; }
+        using var patience = new CancellationTokenSource(TimeSpan.FromSeconds(15)); // Http attend 10 min, pour l'installateur
+        using var response = await Http.GetAsync(Latest, patience.Token);
+        response.EnsureSuccessStatusCode();
+        return Parse(await response.Content.ReadAsStringAsync(patience.Token), Current);
     }
 
     public static Release Parse(string json, Version current)

@@ -86,6 +86,7 @@ public partial class MainWindow : Window
     const int TrackCheckEvery = 5; // relecture de secours du titre, voir ReadMusic
     static readonly TimeSpan PlayerTimeout = TimeSpan.FromSeconds(3); // un lecteur figé ne doit pas bloquer les notifications
     static readonly TimeSpan RereadFor = TimeSpan.FromMinutes(2); // voir PollNotifications
+    static string AppVersion => typeof(MainWindow).Assembly.GetName().Version.ToString(3); // « 1.6.0 », en bas des réglages
 
     readonly ObservableCollection<Note> notes = [];
     readonly HashSet<uint> seen = [];
@@ -178,6 +179,7 @@ public partial class MainWindow : Window
 
     async void OnLoaded(object sender, RoutedEventArgs e)
     {
+        VersionText.Text = AppVersion;
         try
         {
             // Réglages illisibles : couper sans pouvoir l'enregistrer, c'est perdre ces bannières après un arrêt brutal.
@@ -1065,11 +1067,17 @@ public partial class MainWindow : Window
         return foregroundName;
     }
 
+    Release found; // version plus récente déjà trouvée : le bouton des réglages l'installe, voir UpdateClick
+
     async Task CheckUpdates()
     {
         while (true)
         {
-            await Safe(async () => Offer(await Updater.Check()));
+            await Safe(async () =>
+            {
+                try { Offer(await Updater.Check()); }
+                catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException) { } // hors ligne : au relevé suivant
+            });
             await Task.Delay(TimeSpan.FromHours(6));
         }
     }
@@ -1077,9 +1085,43 @@ public partial class MainWindow : Window
     // Effacée ou poussée hors de la liste par d'autres notifications, la proposition revient au relevé suivant.
     void Offer(Release release)
     {
-        if (release == null || notes.Any(n => n.Update == release)) return;
-        Show(new Note(Strings.VersionAvailable(release.Tag.TrimStart('v')), Strings.ClickToInstall, DateTime.Now) { Update = release, Avatar = Logo });
+        if (release == null) return;
+        found = release;
+        UpdateLabel.Text = Strings.InstallVersion(release.Tag.TrimStart('v'));
+        VersionText.Text = AppVersion;
+        if (notes.Any(n => n.Update == release)) return;
+        Show(UpdateNote(release));
         Apply();
+    }
+
+    Note UpdateNote(Release release) =>
+        new(Strings.VersionAvailable(release.Tag.TrimStart('v')), Strings.ClickToInstall, DateTime.Now) { Update = release, Avatar = Logo };
+
+    // Bouton des réglages : cherche tout de suite, sans attendre le relevé des 6 heures. Une version trouvée s'installe
+    // au clic suivant, comme depuis sa notification.
+    async void UpdateClick(object sender, RoutedEventArgs e)
+    {
+        if (found != null)
+        {
+            Collapse(restoreFocus: false); // la bulle « Téléchargement en cours » doit se voir
+            InstallUpdate(notes.FirstOrDefault(n => n.Update == found) ?? UpdateNote(found));
+            return;
+        }
+        var button = (Button)sender;
+        button.IsEnabled = false; // un seul relevé à la fois
+        VersionText.Text = Strings.Checking;
+        try
+        {
+            var release = await Updater.Check();
+            VersionText.Text = Strings.UpToDate(AppVersion);
+            Offer(release);
+        }
+        catch (Exception ex) // hors ligne compris : rien n'a pu être vérifié. async void : une erreur ici fermerait l'île
+        {
+            Log(ex);
+            VersionText.Text = Strings.CheckFailed;
+        }
+        button.IsEnabled = true;
     }
 
     async void InstallUpdate(Note note)
