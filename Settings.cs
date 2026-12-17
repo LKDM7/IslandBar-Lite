@@ -14,11 +14,22 @@ public class Settings
     const string Banners = @"Software\Microsoft\Windows\CurrentVersion\Notifications\Settings\";
 
     static readonly string FilePath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "IslandBar", "settings.json");
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), Trial.Profile, "settings.json");
 
     public Dictionary<string, AppChoice> Apps { get; set; } = [];
     public bool Quiet { get; set; } // ne pas déranger, posé à la main
     public bool QuietFullscreen { get; set; } = true; // ne pas déranger quand Windows signale un plein écran ; absent d'un ancien fichier : vrai
+    public string Theme { get; set; } = "#83E3C0";
+    public bool AlbumTint { get; set; } = true;
+    public bool Frost { get; set; }
+    public bool Tiny { get; set; }
+    public bool Mirrors { get; set; }
+    public int Motion { get; set; } = 1;
+    public int Opacity { get; set; } = 95;
+    public int Radius { get; set; } = 28;
+    public Dictionary<string, int> Keys { get; set; } = [];
+    public uint Shortcut { get; set; }
+    public uint Mods { get; set; } = 3;
     public string Screen { get; set; } // nom Windows de l'écran choisi ; absent : l'écran principal
     public Point? Bar { get; set; } // milieu de la barre posée à la main ; absent : en haut, au centre de l'écran
     public Side Side { get; set; } // collée contre un côté, à la hauteur de Bar ; None : libre, couchée
@@ -38,13 +49,24 @@ public class Settings
 
     public static Settings Parse(string json)
     {
-        try { return JsonSerializer.Deserialize<Settings>(json) ?? new(); }
+        try
+        {
+            var data = JsonSerializer.Deserialize<Settings>(json) ?? new();
+            data.Apps = data.Apps?.Where(kv => kv.Value != null).ToDictionary() ?? [];
+            data.Keys ??= [];
+            if (data.Shortcut > 254 || (data.Mods&11)==0 || data.Mods>15) (data.Mods,data.Shortcut)=(3,0);
+            data.Motion = Math.Clamp(data.Motion, 0, 2);
+            data.Opacity = Math.Clamp(data.Opacity, 65, 100);
+            data.Radius = Math.Clamp(data.Radius, 12, 36);
+            return data;
+        }
         catch (JsonException) { return new(); }
     }
 
     public void Save()
     {
         if (Unreadable) return;
+        if (Trial.Test) return;
         Directory.CreateDirectory(Path.GetDirectoryName(FilePath));
         var temporary = FilePath + ".tmp";
         // Écrit sur le disque avant de remplacer : après une coupure de courant, un fichier vide ferait croire que les
@@ -67,6 +89,7 @@ public class Settings
     // La clé existe dès que l'appli a notifié ; sinon on ne crée rien et Windows garde sa bannière.
     public static void SetBanner(string appId, bool show)
     {
+        if (Trial.Isolated) return;
         using var key = Registry.CurrentUser.OpenSubKey(Banners + appId, writable: true);
         if (key == null) return;
         if (show) key.DeleteValue("ShowBanner", throwOnMissingValue: false);
@@ -76,8 +99,14 @@ public class Settings
     // Seules les applis cochées passent par l'île : les autres gardent le réglage choisi dans Windows.
     public void SetBanners(bool show)
     {
+        Exception problem = null;
         foreach (var (id, app) in Apps)
-            if (app.Show && !app.OffInWindows) SetBanner(id, show);
+        {
+            if (!app.Show || app.OffInWindows) continue;
+            try { SetBanner(id, show); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException) { problem ??= ex; }
+        }
+        if (problem!=null) throw problem;
     }
 }
 

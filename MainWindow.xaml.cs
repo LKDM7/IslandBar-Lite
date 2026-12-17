@@ -57,7 +57,6 @@ public record Choice(string Name, bool On, Action Pick, string Hint = null)
 public partial class MainWindow : Window
 {
     [DllImport("user32")] static extern bool RegisterHotKey(nint hwnd, int id, uint mods, uint vk);
-    [DllImport("kernel32")] static extern bool SetProcessWorkingSetSize(nint process, nint min, nint max);
     [DllImport("user32")] static extern uint MapVirtualKeyW(uint code, uint type);
     [DllImport("user32")] static extern nint GetForegroundWindow();
     [DllImport("user32")] static extern uint GetWindowThreadProcessId(nint hwnd, out uint pid);
@@ -133,10 +132,30 @@ public partial class MainWindow : Window
         barScales = Bars.Children.Cast<UIElement>().Select(bar => (ScaleTransform)(bar.RenderTransform = new ScaleTransform(1, .35))).ToArray();
         wave = new DispatcherTimer(TimeSpan.FromSeconds(1.0 / BarFps), DispatcherPriority.Render, (_, _) => Wave(), Dispatcher) { IsEnabled = false };
         hold = new DispatcherTimer(TimeSpan.FromMilliseconds(HoldMs), DispatcherPriority.Input, (_, _) => Lift(), Dispatcher) { IsEnabled = false };
+        Studio();
+        Paint();
+        NoAlerts.Text=Strings.T("Tout est à jour","You're all caught up");
+        LocationChanged+=(_,_)=>Glass();
         shown = Compact;
         NoteList.ItemsSource = notes;
         MiniArt.Fill = BigArt.Fill = NoArt;
         Center();
+        if (Trial.Test) Left=Top=-18000;
+        Pill.MouseWheel+=(_,e)=>
+        {
+            if (expanded || toast!=null || session==null || e.Delta==0) return;
+            if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))
+            {
+                if (e.Delta>0) Next(null,null); else Prev(null,null);
+            }
+            else { RefreshVolume(); SetVolume(VolumeScale.ScaleX+Math.Sign(e.Delta)*VolumeStep); }
+            e.Handled=true;
+        };
+        Pill.MouseDown+=(_,e)=>
+        {
+            if (expanded || toast!=null || e.ChangedButton!=MouseButton.Middle) return;
+            PlayPause(null,null); e.Handled=true;
+        };
         SystemEvents.DisplaySettingsChanged += (_, _) => Dispatcher.BeginInvoke(Center); // cet événement arrive sur un autre fil
         Loaded += OnLoaded;
     }
@@ -150,6 +169,7 @@ public partial class MainWindow : Window
         var monitors = Monitors.All();
         var scale = Scale(monitors);
         var screen = Chosen(monitors);
+        SettingsScroll.MaxHeight=Math.Clamp((screen.Bottom-screen.Top)/scale-158,250,Math.Min(650,Height-64));
         var up = false;
         docked = settings.Side != Side.None && settings.Bar != null;
         if (docked) (Left, Top, anchor, room) = Monitors.Docked(screen, settings.Bar.Value.Y, new(Width, Height), settings.Side == Side.Right, scale);
@@ -163,6 +183,7 @@ public partial class MainWindow : Window
         Pill.VerticalAlignment = up ? VerticalAlignment.Bottom : VerticalAlignment.Top;
         if (docked) PlacePill();
         else Pill.Margin = new Thickness(0, up ? 0 : 6, 0, up ? 6 : 0);
+        RefreshMirrors();
         if (IsLoaded) Apply(); // couchée ou debout : la barre minimale change de forme
     }
 
@@ -172,42 +193,53 @@ public partial class MainWindow : Window
         var hwnd = new WindowInteropHelper(this).Handle;
         SetWindowLongPtrW(hwnd, GWL_EXSTYLE, GetWindowLongPtrW(hwnd, GWL_EXSTYLE) | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW);
         HwndSource.FromHwnd(hwnd).AddHook(WndProc);
-        if (RegisterHotKey(hwnd, 1, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, MapVirtualKeyW(ScanCodeSquare, MAPVK_VSC_TO_VK))) return;
-        MessageBox.Show(Strings.HotkeyTaken, "IslandBar Lite");
+        if (Bind(settings.Mods,ActiveKey)) return;
+        foreach (uint vk in new uint[]{ defaultKey, 0x49, 0x7A })
+        {
+            if (!Bind(3,vk)) continue;
+            (settings.Mods,settings.Shortcut) = (3,vk);
+            Studio();
+            MessageBox.Show(Strings.T("Raccourci indisponible. Nouveau raccourci  ","Shortcut unavailable. New shortcut  ")+ShortcutName(),"IslandBar");
+            return;
+        }
+        MessageBox.Show(Strings.HotkeyTaken, "IslandBar");
         Environment.Exit(1); // pas de fermeture normale : l'île déjà lancée garde les bannières coupées, voir OnClosed
     }
 
     async void OnLoaded(object sender, RoutedEventArgs e)
     {
         VersionText.Text = AppVersion;
-        try
-        {
-            // Réglages illisibles : couper sans pouvoir l'enregistrer, c'est perdre ces bannières après un arrêt brutal.
-            if (!settings.Unreadable) settings.SetBanners(show: false); // l'île prend le relais tant qu'elle tourne, voir Quit
-        }
-        catch (Exception ex) { Log(ex); } // registre ou réglages inaccessibles : Windows garde ses bannières, l'île écoute quand même
+        if (Trial.Test) { await Bench(); return; }
+        Trial.Listen(this);
+        RefreshMirrors();
+        try { Trial.StartGuard(); } catch(Exception ex) { Log(ex); }
         await Safe(async () =>
         {
             var windows = UserNotificationListener.Current;
             if (await windows.RequestAccessAsync() == UserNotificationListenerAccessStatus.Allowed) listener = windows;
         });
-        if (listener == null) // accès refusé, ou Windows en erreur : l'île ne montrerait rien à la place des bannières
+        if (shuttingDown) return;
+        if (listener != null)
         {
-            Empty.Text = Strings.AccessDenied;
-            try { settings.SetBanners(show: true); }
-            catch (Exception ex) { Log(ex); }
+            try
+            {
+                // Réglages illisibles : couper sans pouvoir l'enregistrer, c'est perdre ces bannières après un arrêt brutal.
+                if (!settings.Unreadable) settings.SetBanners(show: false); // l'île prend le relais tant qu'elle tourne, voir Quit
+            }
+            catch (Exception ex) { Log(ex); } // registre ou réglages inaccessibles : Windows garde ses bannières, l'île écoute quand même
         }
+        else AccessLost();
         _ = new DiscordRpc((title, link) => channelLinks[title] = link, Log).Run();
         Poll();
         // shortcut: polling 1 s au lieu des events, une seule boucle pour tout ; passer aux events si l'app est packagée MSIX
         new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, _) => Poll(), Dispatcher).Start();
-        new DispatcherTimer(TimeSpan.FromMinutes(1), DispatcherPriority.Background, (_, _) => FreeMemory(), Dispatcher).Start();
+
         _ = Safe(CheckUpdates);
-        _ = ScriptNotes.Listen((text, icon) =>
+        _ = Safe(() => ScriptNotes.Listen((text, icon) =>
         {
             Show(new Note("IslandBar Lite", text, DateTime.Now) { Avatar = LoadImage(Avatars.Local(icon)) ?? Logo });
             Apply();
-        }, Log);
+        }, Log));
         Sensors.Watch(
             (microphone, camera) => Dispatcher.BeginInvoke(() => ShowSensors(microphone, camera)),
             ex => Dispatcher.BeginInvoke(() => Log(ex)));
@@ -343,7 +375,9 @@ public partial class MainWindow : Window
     void OnKey(object sender, KeyEventArgs e)
     {
         if (!expanded) return;
-        switch (e.Key)
+        if (recording) { CaptureKey(e); return; }
+        if (Keyboard.FocusedElement is Slider && e.Key is Key.Left or Key.Right or Key.Up or Key.Down) return;
+        switch (CommandFor(e.Key))
         {
             case Key.Escape: Collapse(restoreFocus: true); break;
             case Key.Space: PlayPause(null, null); break;
@@ -357,17 +391,6 @@ public partial class MainWindow : Window
             default: return;
         }
         e.Handled = true;
-    }
-
-    // L'île dort presque tout le temps : 150 Mo de mémoire vive tombent à 25 Mo si elle les rend à Windows, sans CPU en plus.
-    void FreeMemory()
-    {
-        if (expanded || springing) return; // pas pendant que l'utilisateur regarde une animation
-        GC.Collect();
-        GC.WaitForPendingFinalizers();
-        GC.Collect();
-        using var process = Process.GetCurrentProcess();
-        SetProcessWorkingSetSize(process.Handle, -1, -1);
     }
 
     void ShowSensors(List<string> microphone, List<string> camera)
@@ -384,8 +407,11 @@ public partial class MainWindow : Window
     // Ici plutôt que sur Quitter : Alt + F4 et la fermeture de session passent aussi par là.
     protected override void OnClosed(EventArgs e)
     {
+        shuttingDown=true;
+        RemoveGlass();
         base.OnClosed(e);
-        try { settings.SetBanners(show: true); }
+        if (Trial.Test) return;
+        try { settings.SetBanners(show:true); Trial.CleanExit(); }
         catch (Exception ex) { Log(ex); }
     }
 
@@ -398,15 +424,19 @@ public partial class MainWindow : Window
         var settingsOpen = open == SettingsMenu;
         OutputMenu.Visibility = open == OutputMenu ? Visibility.Visible : Visibility.Collapsed;
         SettingsMenu.Visibility = settingsOpen ? Visibility.Visible : Visibility.Collapsed;
-        if (!settingsOpen) QuietHeader.IsChecked = ScreenHeader.IsChecked = AppsHeader.IsChecked = false;
+        recording=false;
+        if (settingsOpen) { SettingsScroll.ScrollToTop(); ResetKeyLabels(); }
+        LiteMusic.Visibility = VisibleIf(!settingsOpen);
+        if (open != null) AnimatePage(open);
+        if (!settingsOpen) StudioHeader.IsChecked = QuietHeader.IsChecked = ScreenHeader.IsChecked = AppsHeader.IsChecked = false;
         // Les réglages prennent la place des notifications ; l'en-tête devient « Réglages », voir Apply.
         NotesSection.Visibility = ClearButton.Visibility = settingsOpen ? Visibility.Collapsed : Visibility.Visible;
         MixTab.Visibility = open == MixTab ? Visibility.Visible : Visibility.Collapsed;
         GearButton.Background = settingsOpen ? GearOpen : Brushes.Transparent;
-        OutputChevron.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation(open == OutputMenu ? 180 : 0, TimeSpan.FromMilliseconds(180)));
+        OutputChevron.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation(open == OutputMenu ? 180 : 0, Motion(180)));
         if (open == OutputMenu) FillOutputs();
         if (open == SettingsMenu) FillSettings();
-        MixChevron.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation(open == MixTab ? 180 : 0, TimeSpan.FromMilliseconds(180)));
+        MixChevron.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation(open == MixTab ? 180 : 0, Motion(180)));
         if (open == MixTab) RefreshMixer();
         Apply();
     }
@@ -414,7 +444,8 @@ public partial class MainWindow : Window
     // Un seul sous-menu ouvert à la fois : le panneau ne doit pas dépasser de la fenêtre.
     void SectionClick(object sender, RoutedEventArgs e)
     {
-        foreach (var section in new[] { QuietHeader, ScreenHeader, AppsHeader })
+        ResetKeyLabels();
+        foreach (var section in new[] { QuietHeader, ScreenHeader, AppsHeader, StudioHeader })
             if (section != sender) section.IsChecked = false;
         UpdateLayout(); // Apply mesure le panneau, et ces lignes sont trop profondes pour l'invalider seules
         Apply();
@@ -478,13 +509,19 @@ public partial class MainWindow : Window
 
     void ChooseApp(string id, bool show)
     {
-        settings.Apps[id] = settings.Apps[id] with { Show = show };
+        var old = settings.Apps[id];
+        settings.Apps[id] = old with { Show = show };
         try
         {
-            if (!settings.Apps[id].OffInWindows) Settings.SetBanner(id, !show);
             settings.Save();
+            if (listener != null && !settings.Unreadable && !old.OffInWindows) Settings.SetBanner(id, !show);
         }
-        catch (Exception ex) { Log(ex); }
+        catch (Exception ex)
+        {
+            settings.Apps[id] = old;
+            Log(ex);
+            try { settings.Save(); } catch (Exception error) { Log(error); }
+        }
         FillSettings();
     }
 
@@ -518,126 +555,18 @@ public partial class MainWindow : Window
         Center();
     }
 
-    // --- Rendu ---
-
-    void Apply()
-    {
-        var quiet = Quiet;
-        var badge = notes.Count > 0 && !quiet;
-        Badge.Visibility = badge ? Visibility.Visible : Visibility.Collapsed;
-        BadgeText.Text = notes.Sum(n => n.Count).ToString();
-        Empty.Visibility = Empty.Text != "" ? Visibility.Visible : Visibility.Collapsed; // texte seulement si l'accès est refusé
-        var settingsOpen = SettingsMenu.Visibility == Visibility.Visible;
-        NotesHeader.Text = settingsOpen ? Strings.Settings : quiet ? Strings.NotificationsQuiet : Strings.Notifications;
-        NotesHeader.Foreground = (Brush)FindResource(quiet && !settingsOpen ? "QuietBlue" : "Dim");
-        MiniArt.Visibility = Bars.Visibility = playing ? Visibility.Visible : Visibility.Collapsed;
-        MiniTitle.Visibility = playing && !upright ? Visibility.Visible : Visibility.Collapsed; // debout, le titre ne tient pas
-
-        var sensing = microphoneApps.Count + cameraApps.Count > 0;
-        MicDot.Visibility = microphoneApps.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        CameraDot.Visibility = cameraApps.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        SensorText.Visibility = sensing && Pill.IsMouseOver && !upright ? Visibility.Visible : Visibility.Collapsed;
-        Pill.ToolTip = upright && sensing && !expanded && toast == null ? SensorText.Text : null; // debout : la légende en infobulle
-
-        // Rien à montrer : l'île disparaît, et un pixel à alpha 0 laisse passer les clics vers la fenêtre dessous.
-        var hide = !expanded && toast == null && !playing && !badge && !sensing;
-        if (hide != hidden)
-        {
-            hidden = hide;
-            Pill.BeginAnimation(OpacityProperty, new DoubleAnimation(hide ? 0 : 1, TimeSpan.FromMilliseconds(180)));
-        }
-
-        var infinite = new Size(double.PositiveInfinity, double.PositiveInfinity);
-        FrameworkElement next;
-        double width, height;
-        if (expanded)
-        {
-            Expanded.Measure(infinite);
-            (next, width, height) = (Expanded, Expanded.DesiredSize.Width, Expanded.DesiredSize.Height);
-        }
-        else if (toast != null)
-        {
-            ToastView.Content = toast;
-            (next, width, height) = (ToastView, 390, 62);
-        }
-        else
-        {
-            Compact.Measure(infinite);
-            var thick = playing ? 34 : 28; // la pochette demande un peu plus d'épaisseur
-            (next, width, height) = upright
-                ? (Compact, Math.Max(thick, Compact.DesiredSize.Width), Math.Max(96, Compact.DesiredSize.Height))
-                : (Compact, Math.Max(96, Compact.DesiredSize.Width), thick);
-        }
-        var radius = expanded ? 34 : Math.Min(width, height) / 2;
-
-        if (next != shown)
-        {
-            shown = next;
-            foreach (var layer in new FrameworkElement[] { Compact, ToastView, Expanded })
-            {
-                layer.IsHitTestVisible = layer == next;
-                layer.BeginAnimation(OpacityProperty, new DoubleAnimation(layer == next ? 1 : 0, TimeSpan.FromMilliseconds(layer == next ? 240 : 90)));
-            }
-        }
-        wave.IsEnabled = playing && next == Compact && !Fullscreen; // l'égaliseur est le plus gros poste : à l'arrêt dès qu'il est invisible
-
-        if (goal[0] == width && goal[1] == height && goal[2] == radius) return;
-        (goal[0], goal[1], goal[2]) = (width, height, radius);
-        if (springing) return;
-        springing = true;
-        CompositionTarget.Rendering += Step;
-    }
-
-    // Un seul ressort anime largeur, hauteur et rayon ; il ne tourne que pendant une transition.
-    void Step(object sender, EventArgs e)
-    {
-        var now = ((RenderingEventArgs)e).RenderingTime;
-        var dt = Math.Min((now - lastFrame).TotalSeconds, 1 / 30.0);
-        lastFrame = now;
-        var settled = true;
-        for (var i = 0; i < 3; i++)
-        {
-            velocity[i] += (Stiffness * (goal[i] - size[i]) - Damping * velocity[i]) * dt;
-            size[i] += velocity[i] * dt;
-            settled &= Math.Abs(goal[i] - size[i]) < .2 && Math.Abs(velocity[i]) < 2;
-        }
-        if (settled)
-        {
-            Array.Copy(goal, size, 3);
-            Array.Clear(velocity);
-            springing = false;
-            CompositionTarget.Rendering -= Step;
-        }
-        Pill.Width = size[0];
-        Pill.Height = size[1];
-        Pill.CornerRadius = new CornerRadius(size[2]);
-        Pill.Clip = new RectangleGeometry(new Rect(0, 0, size[0], size[1]), size[2], size[2]);
-        PlacePill();
-    }
-
-    // Une seule horloge pour les quatre barres : elles changent ensemble, donc un seul dessin par tick.
-    void Wave()
-    {
-        var seconds = Environment.TickCount64 / 1000.0;
-        for (var i = 0; i < barScales.Length; i++) barScales[i].ScaleY = BarScale(seconds, i);
-    }
-
-    public static double BarScale(double seconds, int bar)
-    {
-        var phase = seconds / (.3 + .09 * bar) % 2; // chaque barre a sa période
-        return .35 + .65 * (phase < 1 ? phase : 2 - phase);
-    }
-
     // --- Boucle de mise à jour ---
 
     async void Poll()
     {
+        if (shuttingDown) return;
         if (polling) return;
         polling = true;
         try
         {
+            UpdateMixer();
             await Safe(PollMusic);
-            await Safe(PollNotifications);
+            if (!Trial.Test) await Safe(PollNotifications);
             if (expanded && !VolumeTrack.IsMouseCaptured) RefreshVolume();
             if (toast != null && DateTime.Now > toastUntil) toast = null;
             Apply();
@@ -665,408 +594,8 @@ public partial class MainWindow : Window
         catch (Exception failure) when (failure is IOException or UnauthorizedAccessException) { } // un journal bloqué ne doit pas fermer l'île
     }
 
-    static bool IsPlaying(Session s) => s.GetPlaybackInfo().PlaybackStatus == PlaybackStatus.Playing;
 
-    public static string Clock(TimeSpan t) => $"{(int)t.TotalMinutes}:{t.Seconds:00}";
-
-    // Windows prévient quand un lecteur change de morceau, d'état ou de position : la musique n'est relue qu'à ce moment-là,
-    // pas chaque seconde. Ces appels arrivent sur les fils de Windows : ils ne font que lever un drapeau.
-    const int MusicCheckEvery = 5; // relevé de secours, en secondes : un événement perdu ne fige pas la barre plus longtemps
-    const int ArtTries = 10; // pochette publiée après le titre : redemandée chaque seconde, mais pas sans fin à un lecteur qui n'en a pas
-    List<Session> followed = []; // gardés : sans référence, le ramasse-miettes couperait les abonnements
-    int musicMoved = 1, playersMoved = 1, titleMoved, timeMoved, pollQueued, musicAge, artTries;
-    GlobalSystemMediaTransportControlsSessionTimelineProperties time; // position lue en dernier, voir ShowProgress
-    bool seekable;
-
-    // now : le relevé part tout de suite, sans attendre le prochain passage.
-    void MusicMoved(bool now = true)
-    {
-        Volatile.Write(ref musicMoved, 1);
-        if (!now || Interlocked.Exchange(ref pollQueued, 1) == 1) return; // un changement de morceau lève plusieurs événements : un seul relevé
-        Dispatcher.BeginInvoke(async () =>
-        {
-            await Task.Delay(200); // laisse le lecteur publier la suite (pochette, position), comme après un clic, voir Control
-            Volatile.Write(ref pollQueued, 0);
-            Poll();
-        }, DispatcherPriority.Background);
-    }
-
-    void PlayerMoved(Session player, object e) => MusicMoved();
-    // Certains lecteurs publient leur position chaque seconde : elle ne se voit que panneau ouvert, voir PollMusic.
-    void TimeMoved(Session player, object e) => Volatile.Write(ref timeMoved, 1);
-    void TitleMoved(Session player, object e)
-    {
-        Volatile.Write(ref titleMoved, 1);
-        MusicMoved();
-    }
-
-    void FollowPlayers(IReadOnlyList<Session> players)
-    {
-        foreach (var old in followed)
-        {
-            try
-            {
-                old.PlaybackInfoChanged -= PlayerMoved;
-                old.MediaPropertiesChanged -= TitleMoved;
-                old.TimelinePropertiesChanged -= TimeMoved;
-            }
-            catch (Exception ex) when (ex is COMException or InvalidCastException or ObjectDisposedException) { } // lecteur fermé : plus rien à détacher
-        }
-        followed = [.. players];
-        foreach (var player in followed)
-        {
-            player.PlaybackInfoChanged += PlayerMoved;
-            player.MediaPropertiesChanged += TitleMoved;
-            player.TimelinePropertiesChanged += TimeMoved;
-        }
-    }
-
-    async Task PollMusic()
-    {
-        if (media == null)
-        {
-            media = await GlobalSystemMediaTransportControlsSessionManager.RequestAsync();
-            media.SessionsChanged += (_, _) =>
-            {
-                Volatile.Write(ref playersMoved, 1);
-                MusicMoved();
-            };
-            media.CurrentSessionChanged += (_, _) => MusicMoved();
-        }
-        var moved = Interlocked.Exchange(ref musicMoved, 0) == 1 || expanded && Interlocked.Exchange(ref timeMoved, 0) == 1;
-        var artMissing = session != null && BigArt.Fill == NoArt && artTries < ArtTries;
-        if (moved || artMissing || ++musicAge >= MusicCheckEvery)
-        {
-            musicAge = 0;
-            try { await ReadMusic(); }
-            catch
-            {
-                Volatile.Write(ref musicMoved, 1); // lecteur figé ou fermé en pleine lecture : à relire au passage suivant
-                Volatile.Write(ref titleMoved, 1); // son signal a peut-être été pris juste avant l'échec
-                throw;
-            }
-        }
-        ShowProgress();
-    }
-
-    async Task ReadMusic()
-    {
-        var players = media.GetSessions();
-        if (Interlocked.Exchange(ref playersMoved, 0) == 1 || players.Count != followed.Count) FollowPlayers(players);
-        var wasPlaying = playing;
-        session = players.FirstOrDefault(IsPlaying) ?? media.GetCurrentSession();
-        playing = session != null && IsPlaying(session);
-        if (playing != wasPlaying) ForgetVolumes(); // un flux de son s'ouvre ou se ferme avec la lecture, voir RefreshVolume
-        BigArt.Cursor = session != null ? Cursors.Hand : null;
-        PlayIcon.Data = playing ? PauseGeometry : PlayGeometry;
-
-        if (session == null)
-        {
-            (trackKey, track) = (null, null);
-            TrackTitle.Text = Strings.NothingPlaying;
-            TrackArtist.Text = MiniTitle.Text = "";
-            MiniArt.Fill = BigArt.Fill = NoArt;
-            SetAccent(NoArt);
-            TimeRow.Visibility = Visibility.Collapsed;
-            (time, volumes) = (null, null);
-            return;
-        }
-
-        // Relire le titre coûte 0,4 ms : seulement s'il a pu changer. Le lecteur l'a signalé, c'est un autre lecteur, une
-        // autre durée (le morceau suivant), la pochette manque encore, ou en secours tous les TrackCheckEvery relevés.
-        time = session.GetTimelineProperties();
-        seekable = session.GetPlaybackInfo().Controls.IsPlaybackPositionEnabled;
-        var retitled = Interlocked.Exchange(ref titleMoved, 0) == 1;
-        var shape = (session.SourceAppUserModelId, time.StartTime, time.EndTime);
-        if (track == null || retitled || shape != trackShape || BigArt.Fill == NoArt || ++trackAge >= TrackCheckEvery)
-        {
-            track = await session.TryGetMediaPropertiesAsync().AsTask().WaitAsync(PlayerTimeout);
-            (trackShape, trackAge) = (shape, 0);
-        }
-        var key = $"{session.SourceAppUserModelId}|{track.Title}|{track.Artist}";
-        // Certains lecteurs publient la pochette après le titre : on la redemande tant qu'elle manque.
-        // Signalé sans que le titre change : c'est souvent la pochette, publiée un instant après lui.
-        if (key != trackKey || BigArt.Fill == NoArt || retitled)
-        {
-            var next = key != trackKey;
-            if (next) // autre morceau, peut-être un autre onglet : autre flux de son
-            {
-                artTries = 0;
-                ForgetVolumes();
-            }
-            trackKey = key;
-            TrackTitle.Text = MiniTitle.Text = track.Title;
-            TrackArtist.Text = track.Artist;
-            var art = await LoadArt(track);
-            if (next || art != NoArt) MiniArt.Fill = BigArt.Fill = art; // même morceau : une pochette illisible ne chasse pas celle affichée
-            if (BigArt.Fill == NoArt) artTries++;
-            SetAccent(BigArt.Fill);
-        }
-    }
-
-    // Chaque seconde, panneau ouvert seulement : la position avance d'après la dernière lue, sans rien redemander au lecteur.
-    void ShowProgress()
-    {
-        if (!expanded || session == null || time == null) return;
-        duration = time.EndTime;
-        TimeRow.Visibility = time.EndTime > TimeSpan.Zero ? Visibility.Visible : Visibility.Collapsed;
-        if (time.EndTime <= TimeSpan.Zero) return;
-        ProgressTrack.IsHitTestVisible = seekable;
-        ProgressTrack.Cursor = seekable ? Cursors.Hand : null;
-        if (ProgressTrack.IsMouseCaptured) return; // le curseur tenu à la souris ne doit pas revenir en arrière
-        var position = time.Position + (playing ? DateTimeOffset.Now - time.LastUpdatedTime : TimeSpan.Zero);
-        if (position > time.EndTime) position = time.EndTime;
-        ProgressScale.ScaleX = position / time.EndTime;
-        TimeNow.Text = Clock(position);
-        TimeEnd.Text = Clock(time.EndTime);
-    }
-
-    void SetAccent(Brush art)
-    {
-        var color = art is ImageBrush { ImageSource: BitmapSource image } ? Accent(Pixels(image)) : Colors.White;
-        if (color == accent.Color) return; // sans lecture, cet appel revient à chaque seconde : pas d'animation inutile
-        accent.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(color, TimeSpan.FromMilliseconds(500)));
-    }
-
-    static byte[] Pixels(BitmapSource image)
-    {
-        const double Side = 24; // assez pour la couleur dominante, sans parcourir une pochette entière
-        var small = new TransformedBitmap(image, new ScaleTransform(Side / image.PixelWidth, Side / image.PixelHeight));
-        var converted = new FormatConvertedBitmap(small, PixelFormats.Bgra32, null, 0);
-        var pixels = new byte[converted.PixelWidth * converted.PixelHeight * 4];
-        converted.CopyPixels(pixels, converted.PixelWidth * 4, 0);
-        return pixels;
-    }
-
-    // La teinte vive la plus présente, sans moyenne qui virerait au gris, éclaircie pour rester lisible sur le noir.
-    public static Color Accent(byte[] bgra)
-    {
-        const double Gray = 24, White = .25;
-        var bins = new Dictionary<int, (double Weight, double R, double G, double B)>();
-        for (var i = 0; i + 3 < bgra.Length; i += 4)
-        {
-            int b = bgra[i], g = bgra[i + 1], r = bgra[i + 2];
-            var weight = (Math.Max(r, Math.Max(g, b)) - Math.Min(r, Math.Min(g, b))) * bgra[i + 3] / 255.0;
-            if (weight < Gray) continue;
-            var bin = r >> 5 << 6 | g >> 5 << 3 | b >> 5;
-            bins.TryGetValue(bin, out var sum);
-            bins[bin] = (sum.Weight + weight, sum.R + r * weight, sum.G + g * weight, sum.B + b * weight);
-        }
-        if (bins.Count == 0) return Colors.White;
-        var best = bins.Values.MaxBy(s => s.Weight);
-        var peak = Math.Max(best.R, Math.Max(best.G, best.B));
-        byte Light(double channel) => (byte)Math.Round(255 * (channel / peak * (1 - White) + White));
-        return Color.FromRgb(Light(best.R), Light(best.G), Light(best.B));
-    }
-
-    // En cas d'échec, NoArt plutôt que la pochette du morceau précédent : elle sera redemandée au passage suivant.
-    async Task<Brush> LoadArt(GlobalSystemMediaTransportControlsSessionMediaProperties track)
-    {
-        if (track.Thumbnail == null) return NoArt;
-        try
-        {
-            using var thumbnail = await track.Thumbnail.OpenReadAsync().AsTask().WaitAsync(PlayerTimeout);
-            using var source = thumbnail.AsStreamForRead();
-            using var copy = new MemoryStream();
-            await source.CopyToAsync(copy).WaitAsync(PlayerTimeout); // un lecteur figé ne doit pas bloquer Poll
-            copy.Position = 0;
-            return new ImageBrush(Decode(copy)) { Stretch = Stretch.UniformToFill };
-        }
-        catch (Exception ex)
-        {
-            Log(ex);
-            return NoArt;
-        }
-    }
-
-    static BitmapImage Decode(Stream stream)
-    {
-        var image = new BitmapImage();
-        image.BeginInit();
-        image.CacheOption = BitmapCacheOption.OnLoad;
-        image.DecodePixelWidth = 128; // le double de la plus grande pochette affichée : une image 720p prendrait 3,7 Mo
-        image.StreamSource = stream;
-        image.EndInit();
-        image.Freeze();
-        return image;
-    }
-
-    // Sans avatar, la notification reste affichée avec son initiale.
-    string LoadTag(uint notificationId)
-    {
-        try { return Avatars.TagFor(notificationId); }
-        catch (Exception ex) { Log(ex); return null; }
-    }
-
-    ImageSource LoadAvatar(uint notificationId)
-    {
-        try { return LoadImage(Avatars.PathFor(notificationId)); }
-        catch (Exception ex)
-        {
-            Log(ex); // base de notifications illisible
-            return null;
-        }
-    }
-
-    // Image absente ou abîmée : la pastille garde l'initiale, et l'écoute des scripts continue.
-    ImageSource LoadImage(string path)
-    {
-        if (path == null) return null;
-        try
-        {
-            using var file = File.OpenRead(path);
-            return Decode(file);
-        }
-        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException) { return null; } // Chrome efface ses images de notification : rien d'anormal
-        catch (Exception ex)
-        {
-            Log(ex);
-            return null;
-        }
-    }
-
-    async Task PollNotifications()
-    {
-        // Sans accès aux notifications de Windows, rien à rattraper : les messages des scripts s'affichent tout de suite.
-        if (listener == null) firstNotificationPoll = false;
-        else if (NotificationsMoved())
-        {
-            // Avec un délai : un service de notifications figé ne doit pas arrêter toute la boucle (musique, minuteur, quotas).
-            var current = await listener.GetNotificationsAsync(NotificationKinds.Toast).AsTask().WaitAsync(PlayerTimeout);
-            foreach (var n in current.OrderBy(n => n.CreationTime))
-            {
-                if (!seen.Add(n.Id)) continue;
-                // Discord retire parfois ses toasts lui-même : on garde notre copie jusqu'à ce qu'ils soient lus.
-                try
-                {
-                    var id = n.AppInfo?.AppUserModelId;
-                    if (id == null) continue;
-                    var name = AppName(n);
-                    if (!Wanted(id, name)) continue;
-                    var texts = n.Notification.Visual.GetBinding(KnownNotificationBindings.ToastGeneric).GetTextElements().Select(t => t.Text).ToList();
-                    Show(Note.From(texts, n.CreationTime.LocalDateTime, name) with { AppId = id, Ids = [n.Id], Avatar = LoadAvatar(n.Id), Tag = IsDiscord(id) ? LoadTag(n.Id) : null });
-                }
-                catch (Exception ex)
-                {
-                    Log(ex);
-                    // Lue trop tôt, Windows l'écrivait encore : elle sera relue aux prochains relevés. Tant qu'elle est
-                    // récente seulement, sinon une notification vraiment illisible serait relue et journalisée sans fin.
-                    if (DateTimeOffset.Now - n.CreationTime < RereadFor) seen.Remove(n.Id);
-                }
-            }
-            seen.IntersectWith(current.Select(n => n.Id)); // sortie du centre de notifications, une notification n'y revient jamais
-            firstNotificationPoll = false;
-        }
-        // Suivi à chaque relevé, même liste vide ou en ne pas déranger : sinon une appli devant depuis une heure passerait
-        // pour ouverte à l'instant, et la notification qu'elle vient d'envoyer pour déjà lue.
-        var process = ForegroundProcess();
-        if (notes.Count == 0 || Quiet) return; // ne pas déranger : les notifications sont gardées pour après, pas lues
-        // Ouvrir l'appli vaut lecture, pour ce qui est arrivé avant : une notification reçue pendant qu'on y est déjà
-        // (un mail Chrome pendant une vidéo) n'a pas été vue, elle reste.
-        foreach (var read in notes.Where(n => n.FromProcess(process) && n.When < foregroundSince).ToList()) Dismiss(read);
-    }
-
-    // Effacée ou lue dans l'île : elle quitte aussi le centre de notifications, sinon le prochain lancement la relit et la remet.
-    void Dismiss(Note note)
-    {
-        notes.Remove(note);
-        if (listener == null) return;
-        foreach (var id in note.Ids)
-        {
-            try { listener.RemoveNotification(id); }
-            catch (Exception ex) { Log(ex); }
-        }
-    }
-
-    // GetNotificationsAsync est l'appel le plus cher de l'île (23 ms de processeur avec un centre bien rempli) : on attend
-    // que la base de Windows bouge. Son journal change 30 à 50 ms après une notif et reste immobile sinon (vérifié sur 90 s) ;
-    // le relevé de secours, toutes les minutes, couvre un Windows qui ferait autrement.
-    bool NotificationsMoved()
-    {
-        var wal = new FileInfo(NotificationWal);
-        var stamp = wal.Exists ? (wal.Length, wal.LastWriteTimeUtc) : default;
-        if (stamp != notificationStamp) (notificationStamp, followUps) = (stamp, 2); // deux lectures : Windows peut écrire avant de publier
-        if (followUps == 0 && ++idlePolls < FullCheckEvery) return false;
-        if (followUps > 0) followUps--;
-        idlePolls = 0;
-        return true;
-    }
-
-    // Toute appli s'affiche d'office : le menu sert à retirer celles qu'on ne veut pas voir.
-    bool Wanted(string id, string name)
-    {
-        if (settings.Apps.TryGetValue(id, out var app))
-        {
-            if (app.Name != null) return app.Show;
-            // Prise sans nom (au démarrage, ou par l'autre version) : le menu peut maintenant la montrer.
-            settings.Apps[id] = app with { Name = name };
-            SaveSettings(); // pas Save : une erreur d'écriture ferait perdre cette notification
-            return app.Show;
-        }
-        settings.Apps[id] = new(name, true, Settings.BannerOff(id));
-        // Enregistrée avant de couper sa bannière : après un arrêt brutal, --restore-banners doit la connaître. Réglages
-        // illisibles ou écriture ratée : Windows garde sa bannière, et la notification s'affiche quand même dans l'île.
-        try
-        {
-            settings.Save();
-            if (!settings.Unreadable) Settings.SetBanner(id, show: false);
-        }
-        catch (Exception ex) { Log(ex); }
-        FillSettings();
-        return true;
-    }
-
-    void Show(Note note)
-    {
-        var same = notes.FirstOrDefault(note.SameChat);
-        if (same != null)
-        {
-            notes.Remove(same);
-            // Seuls les Id encore dans le centre de notifications : une longue conversation n'en accumule pas des centaines.
-            note = note with { Count = same.Count + 1, Avatar = note.Avatar ?? same.Avatar, Ids = [.. same.Ids.Where(seen.Contains), .. note.Ids] };
-        }
-        notes.Insert(0, note);
-        while (notes.Count > MaxNotes) notes.RemoveAt(notes.Count - 1);
-        if (firstNotificationPoll || expanded || Quiet) return;
-        toast = note;
-        toastUntil = DateTime.Now.AddSeconds(ToastSeconds);
-    }
-
-    // Windows lève une erreur pour certaines applis sans nom déclaré : la notification reste utile avec son identifiant.
-    static string AppName(UserNotification n)
-    {
-        try { return n.AppInfo.DisplayInfo.DisplayName; }
-        catch (Exception) { return n.AppInfo.AppUserModelId; }
-    }
-
-    static bool IsDiscord(string appId) => appId.Contains("discord", StringComparison.OrdinalIgnoreCase);
-
-    // Jeu ou vidéo en plein écran, présentation, ou choix manuel : les notifications attendent dans le badge.
-    static bool Fullscreen => SHQueryUserNotificationState(out var state) == 0
-        && state is QUNS_BUSY or QUNS_RUNNING_D3D_FULL_SCREEN or QUNS_PRESENTATION_MODE;
-
-    // Certains jeux, applis et overlays font croire à Windows qu'ils sont en plein écran : le réglage permet de l'ignorer.
-    bool Quiet => settings.Quiet || settings.QuietFullscreen && Fullscreen;
-
-    // Le nom ne change qu'avec la fenêtre : le relire chaque seconde coûtait un relevé de tous les processus (0,4 ms).
-    static nint foregroundWindow;
-    static string foregroundName = "";
-    static DateTime foregroundSince = DateTime.MinValue; // passage de la fenêtre au premier plan, vu au relevé suivant
-    static bool foregroundKnown; // la fenêtre trouvée au lancement n'a pas été « ouverte » : rien n'est lu avant un changement
-
-    static string ForegroundProcess()
-    {
-        var window = GetForegroundWindow();
-        if (window == foregroundWindow) return foregroundName;
-        GetWindowThreadProcessId(window, out var pid);
-        // L'île elle-même (panneau ouvert, éditeur de capture) : revenir ensuite à l'appli n'est pas l'ouvrir, ses notifications restent.
-        if (pid == Environment.ProcessId) return foregroundName;
-        foregroundSince = foregroundKnown ? DateTime.Now : DateTime.MinValue;
-        foregroundKnown = true;
-        (foregroundWindow, foregroundName) = (window, AppVolume.ProcessName(pid));
-        return foregroundName;
-    }
-
+    bool installing;
     Release found; // version plus récente déjà trouvée : le bouton des réglages l'installe, voir UpdateClick
 
     async Task CheckUpdates()
@@ -1085,7 +614,8 @@ public partial class MainWindow : Window
     // Effacée ou poussée hors de la liste par d'autres notifications, la proposition revient au relevé suivant.
     void Offer(Release release)
     {
-        if (release == null) return;
+        if (release == null || installing || shuttingDown) return;
+        foreach (var old in notes.Where(n => n.Update != null && n.Update != release).ToArray()) notes.Remove(old);
         found = release;
         UpdateLabel.Text = Strings.InstallVersion(release.Tag.TrimStart('v'));
         VersionText.Text = AppVersion;
@@ -1101,6 +631,7 @@ public partial class MainWindow : Window
     // au clic suivant, comme depuis sa notification.
     async void UpdateClick(object sender, RoutedEventArgs e)
     {
+        if (installing) return;
         if (found != null)
         {
             Collapse(restoreFocus: false); // la bulle « Téléchargement en cours » doit se voir
@@ -1126,15 +657,18 @@ public partial class MainWindow : Window
 
     async void InstallUpdate(Note note)
     {
-        notes.Remove(note); // un second clic relancerait le téléchargement
+        if (installing || shuttingDown || note.Update != found) return;
+        installing = true;
+        notes.Remove(note);
         Flash(Strings.Downloading, 120);
         try
         {
             await Updater.Install(note.Update);
             Application.Current.Shutdown();
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException or InvalidDataException or Win32Exception or UnauthorizedAccessException)
+        catch (Exception ex)
         {
+            installing = false;
             Log(ex);
             notes.Insert(0, note);
             Flash(Strings.UpdateFailed, ToastSeconds);
@@ -1166,178 +700,6 @@ public partial class MainWindow : Window
         bitmap.Render(visual);
         bitmap.Freeze();
         return bitmap;
-    }
-
-    // --- Actions ---
-
-    async void Control(Func<Session, Windows.Foundation.IAsyncOperation<bool>> action)
-    {
-        var target = session;
-        if (target == null) return;
-        await Safe(async () => await action(target));
-        await Task.Delay(200); // laisse le lecteur publier son nouvel état
-        MusicMoved(now: false);
-        Poll();
-    }
-
-    void PlayPause(object sender, RoutedEventArgs e) => Control(s => s.TryTogglePlayPauseAsync());
-    void Prev(object sender, RoutedEventArgs e) => Control(s => s.TrySkipPreviousAsync());
-    void Next(object sender, RoutedEventArgs e) => Control(s => s.TrySkipNextAsync());
-
-    static double Fraction(MouseEventArgs e, FrameworkElement track) =>
-        Math.Clamp(e.GetPosition(track).X / track.ActualWidth, 0, 1);
-
-    // Au survol, un repère et une bulle montrent où mènerait le clic.
-    static void Preview(Canvas overlay, double fraction, string text)
-    {
-        var (tick, bubble) = ((FrameworkElement)overlay.Children[0], (Border)overlay.Children[1]);
-        var x = fraction * ((FrameworkElement)overlay.Parent).ActualWidth;
-        ((TextBlock)bubble.Child).Text = text;
-        bubble.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-        Canvas.SetLeft(bubble, x - bubble.DesiredSize.Width / 2);
-        Canvas.SetLeft(tick, x - tick.Width / 2);
-    }
-
-    void SeekFromMouse(MouseEventArgs e)
-    {
-        var fraction = Fraction(e, ProgressTrack);
-        ProgressScale.ScaleX = fraction;
-        TimeNow.Text = Clock(duration * fraction);
-    }
-
-    void SeekDown(object sender, MouseButtonEventArgs e)
-    {
-        ProgressTrack.CaptureMouse();
-        SeekFromMouse(e);
-    }
-
-    void SeekDrag(object sender, MouseEventArgs e)
-    {
-        if (ProgressTrack.IsMouseCaptured) SeekFromMouse(e);
-        var fraction = Fraction(e, ProgressTrack);
-        Preview(ProgressPreview, fraction, Clock(duration * fraction));
-    }
-
-    // On ne saute qu'au relâchement : un lecteur n'aime pas recevoir une position à chaque pixel.
-    void SeekUp(object sender, MouseButtonEventArgs e)
-    {
-        if (!ProgressTrack.IsMouseCaptured) return;
-        ProgressTrack.ReleaseMouseCapture();
-        var fraction = ProgressScale.ScaleX;
-        Control(s => s.TryChangePlaybackPositionAsync((s.GetTimelineProperties().EndTime * fraction).Ticks));
-    }
-
-    // Sans session audio reconnue pour cette app, la ligne reste cachée : rien d'autre n'est jamais réglé à sa place.
-    // Les flux du lecteur sont cherchés une fois (ouverture du panneau, autre morceau, lecture ou pause) puis gardés :
-    // parcourir les sessions audio à chaque seconde, ou à chaque pixel du curseur, coûte de la mémoire à Windows.
-    List<AppVolume.ISimpleAudioVolume> volumes;
-    int volumeMisses; // recherches vides d'affilée, voir Volumes
-
-    // Une recherche sans résultat n'est pas gardée : le flux s'ouvre parfois un instant après le début de la lecture.
-    // Trois au plus jusqu'au prochain changement : un lecteur dont le nom d'appli n'est pas un processus (Lecteur multimédia)
-    // ferait sinon parcourir toutes les sessions audio à chaque seconde.
-    List<AppVolume.ISimpleAudioVolume> Volumes()
-    {
-        if (volumes != null || session == null || volumeMisses >= 3) return volumes ?? [];
-        var found = AppVolume.Volumes(session.SourceAppUserModelId);
-        if (found.Count > 0) (volumes, volumeMisses) = (found, 0);
-        else volumeMisses++;
-        return found;
-    }
-
-    // Lecture, morceau ou sortie qui change, flux fermé : les flux du lecteur sont à rechercher.
-    void ForgetVolumes() => (volumes, volumeMisses) = (null, 0);
-
-    // L'appli ouvre son flux sur la nouvelle sortie un instant après le changement : le volume (et l'égaliseur) le recherchent alors.
-    async void OutputMoved()
-    {
-        await Task.Delay(TimeSpan.FromSeconds(1));
-        ForgetVolumes();
-    }
-
-    void RefreshVolume()
-    {
-        float? level = null;
-        try
-        {
-            if (Volumes().Count > 0)
-            {
-                Volumes()[0].GetMasterVolume(out var read); // une appli garde le même niveau sur tous ses flux : SetVolume les règle ensemble
-                level = read;
-            }
-        }
-        catch (Exception ex) when (ex is COMException or InvalidCastException)
-        {
-            ForgetVolumes(); // flux fermé : recherché au passage suivant
-            Log(ex);
-        }
-        VolumeRow.Visibility = level == null ? Visibility.Collapsed : Visibility.Visible;
-        if (level != null) ShowVolume(level.Value);
-    }
-
-    void ShowVolume(double level)
-    {
-        VolumeScale.ScaleX = level;
-        VolumeText.Text = Strings.Percent(level * 100);
-    }
-
-    void SetVolume(double level)
-    {
-        if (session == null || VolumeRow.Visibility != Visibility.Visible) return;
-        level = Math.Clamp(level, 0, 1);
-        ShowVolume(level);
-        try { AppVolume.Write(Volumes(), (float)level, muted: false); } // comme le mixeur : bouger le curseur remet le son
-        catch (Exception ex) when (ex is COMException or InvalidCastException)
-        {
-            ForgetVolumes();
-            Log(ex);
-        }
-    }
-
-    void VolumeFromMouse(MouseEventArgs e) => SetVolume(Fraction(e, VolumeTrack));
-
-    void VolumeDown(object sender, MouseButtonEventArgs e)
-    {
-        VolumeTrack.CaptureMouse();
-        VolumeFromMouse(e);
-    }
-
-    void VolumeDrag(object sender, MouseEventArgs e)
-    {
-        if (VolumeTrack.IsMouseCaptured) VolumeFromMouse(e);
-        var fraction = Fraction(e, VolumeTrack);
-        Preview(VolumePreview, fraction, Strings.Percent(fraction * 100));
-    }
-
-    void VolumeUp(object sender, MouseButtonEventArgs e) => VolumeTrack.ReleaseMouseCapture();
-
-    // shortcut: lu à l'ouverture du panneau seulement ; une sortie branchée panneau ouvert attend l'ouverture suivante
-    void RefreshOutput()
-    {
-        try
-        {
-            outputs = AppVolume.Outputs();
-            var current = AppVolume.DefaultOutput();
-            OutputText.Text = outputs.Find(o => o.Id == current)?.Name;
-            OutputRow.Visibility = outputs.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
-        }
-        catch (Exception ex) when (ex is COMException or InvalidCastException)
-        {
-            Log(ex);
-            OutputRow.Visibility = Visibility.Collapsed;
-        }
-    }
-
-    void ChooseOutput(AudioOutput output)
-    {
-        try
-        {
-            AppVolume.SetDefaultOutput(output.Id);
-            OutputMoved();
-            OutputText.Text = output.Name;
-            Unfold(OutputMenu);
-        }
-        catch (Exception ex) when (ex is COMException or InvalidCastException) { Log(ex); }
     }
 
     void ClearNotes(object sender, RoutedEventArgs e)

@@ -1,0 +1,182 @@
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using Session = Windows.Media.Control.GlobalSystemMediaTransportControlsSession;
+
+namespace IslandBar;
+
+public partial class MainWindow
+{
+    // --- Actions ---
+
+    async void Control(Func<Session, Windows.Foundation.IAsyncOperation<bool>> action)
+    {
+        var target = session;
+        if (target == null) return;
+        await Safe(async () => await action(target));
+        await Task.Delay(200); // laisse le lecteur publier son nouvel état
+        MusicMoved(now: false);
+        Poll();
+    }
+
+    void PlayPause(object sender, RoutedEventArgs e) => Control(s => s.TryTogglePlayPauseAsync());
+    void Prev(object sender, RoutedEventArgs e) => Control(s => s.TrySkipPreviousAsync());
+    void Next(object sender, RoutedEventArgs e) => Control(s => s.TrySkipNextAsync());
+
+    static double Fraction(MouseEventArgs e, FrameworkElement track) =>
+        Math.Clamp(e.GetPosition(track).X / track.ActualWidth, 0, 1);
+
+    // Au survol, un repère et une bulle montrent où mènerait le clic.
+    static void Preview(Canvas overlay, double fraction, string text)
+    {
+        var (tick, bubble) = ((FrameworkElement)overlay.Children[0], (Border)overlay.Children[1]);
+        var x = fraction * ((FrameworkElement)overlay.Parent).ActualWidth;
+        ((TextBlock)bubble.Child).Text = text;
+        bubble.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        Canvas.SetLeft(bubble, x - bubble.DesiredSize.Width / 2);
+        Canvas.SetLeft(tick, x - tick.Width / 2);
+    }
+
+    void SeekFromMouse(MouseEventArgs e)
+    {
+        var fraction = Fraction(e, ProgressTrack);
+        ProgressScale.ScaleX = fraction;
+        TimeNow.Text = Clock(duration * fraction);
+    }
+
+    void SeekDown(object sender, MouseButtonEventArgs e)
+    {
+        ProgressTrack.CaptureMouse();
+        SeekFromMouse(e);
+    }
+
+    void SeekDrag(object sender, MouseEventArgs e)
+    {
+        if (ProgressTrack.IsMouseCaptured) SeekFromMouse(e);
+        var fraction = Fraction(e, ProgressTrack);
+        Preview(ProgressPreview, fraction, Clock(duration * fraction));
+    }
+
+    // On ne saute qu'au relâchement : un lecteur n'aime pas recevoir une position à chaque pixel.
+    void SeekUp(object sender, MouseButtonEventArgs e)
+    {
+        if (!ProgressTrack.IsMouseCaptured) return;
+        ProgressTrack.ReleaseMouseCapture();
+        var fraction = ProgressScale.ScaleX;
+        Control(s => s.TryChangePlaybackPositionAsync((s.GetTimelineProperties().EndTime * fraction).Ticks));
+    }
+
+    // Sans session audio reconnue pour cette app, la ligne reste cachée : rien d'autre n'est jamais réglé à sa place.
+    // Les flux du lecteur sont cherchés une fois (ouverture du panneau, autre morceau, lecture ou pause) puis gardés :
+    // parcourir les sessions audio à chaque seconde, ou à chaque pixel du curseur, coûte de la mémoire à Windows.
+    List<AppVolume.ISimpleAudioVolume> volumes;
+    int volumeMisses; // recherches vides d'affilée, voir Volumes
+
+    // Une recherche sans résultat n'est pas gardée : le flux s'ouvre parfois un instant après le début de la lecture.
+    // Trois au plus jusqu'au prochain changement : un lecteur dont le nom d'appli n'est pas un processus (Lecteur multimédia)
+    // ferait sinon parcourir toutes les sessions audio à chaque seconde.
+    List<AppVolume.ISimpleAudioVolume> Volumes()
+    {
+        if (volumes != null || session == null || volumeMisses >= 3) return volumes ?? [];
+        var found = AppVolume.Volumes(session.SourceAppUserModelId);
+        if (found.Count > 0) (volumes, volumeMisses) = (found, 0);
+        else volumeMisses++;
+        return found;
+    }
+
+    // Lecture, morceau ou sortie qui change, flux fermé : les flux du lecteur sont à rechercher.
+    void ForgetVolumes() => (volumes, volumeMisses) = (null, 0);
+
+    // L'appli ouvre son flux sur la nouvelle sortie un instant après le changement : le volume (et l'égaliseur) le recherchent alors.
+    async void OutputMoved()
+    {
+        await Task.Delay(TimeSpan.FromSeconds(1));
+        ForgetVolumes();
+    }
+
+    void RefreshVolume()
+    {
+        float? level = null;
+        try
+        {
+            if (Volumes().Count > 0)
+            {
+                Volumes()[0].GetMasterVolume(out var read); // une appli garde le même niveau sur tous ses flux : SetVolume les règle ensemble
+                level = read;
+            }
+        }
+        catch (Exception ex) when (ex is COMException or InvalidCastException)
+        {
+            ForgetVolumes(); // flux fermé : recherché au passage suivant
+            Log(ex);
+        }
+        VolumeRow.Visibility = level == null ? Visibility.Collapsed : Visibility.Visible;
+        if (level != null) ShowVolume(level.Value);
+    }
+
+    void ShowVolume(double level)
+    {
+        VolumeScale.ScaleX = level;
+        VolumeText.Text = Strings.Percent(level * 100);
+    }
+
+    void SetVolume(double level)
+    {
+        if (session == null || VolumeRow.Visibility != Visibility.Visible) return;
+        level = Math.Clamp(level, 0, 1);
+        ShowVolume(level);
+        try { AppVolume.Write(Volumes(), (float)level, muted: false); } // comme le mixeur : bouger le curseur remet le son
+        catch (Exception ex) when (ex is COMException or InvalidCastException)
+        {
+            ForgetVolumes();
+            Log(ex);
+        }
+    }
+
+    void VolumeFromMouse(MouseEventArgs e) => SetVolume(Fraction(e, VolumeTrack));
+
+    void VolumeDown(object sender, MouseButtonEventArgs e)
+    {
+        VolumeTrack.CaptureMouse();
+        VolumeFromMouse(e);
+    }
+
+    void VolumeDrag(object sender, MouseEventArgs e)
+    {
+        if (VolumeTrack.IsMouseCaptured) VolumeFromMouse(e);
+        var fraction = Fraction(e, VolumeTrack);
+        Preview(VolumePreview, fraction, Strings.Percent(fraction * 100));
+    }
+
+    void VolumeUp(object sender, MouseButtonEventArgs e) => VolumeTrack.ReleaseMouseCapture();
+
+    // shortcut: lu à l'ouverture du panneau seulement ; une sortie branchée panneau ouvert attend l'ouverture suivante
+    void RefreshOutput()
+    {
+        try
+        {
+            outputs = AppVolume.Outputs();
+            var current = AppVolume.DefaultOutput();
+            OutputText.Text = outputs.Find(o => o.Id == current)?.Name;
+            OutputRow.Visibility = outputs.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+        }
+        catch (Exception ex) when (ex is COMException or InvalidCastException)
+        {
+            Log(ex);
+            OutputRow.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    void ChooseOutput(AudioOutput output)
+    {
+        try
+        {
+            AppVolume.SetDefaultOutput(output.Id);
+            OutputMoved();
+            OutputText.Text = output.Name;
+            Unfold(OutputMenu);
+        }
+        catch (Exception ex) when (ex is COMException or InvalidCastException) { Log(ex); }
+    }
+}

@@ -1,0 +1,247 @@
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using Windows.Media.Control;
+using Session = Windows.Media.Control.GlobalSystemMediaTransportControlsSession;
+using PlaybackStatus = Windows.Media.Control.GlobalSystemMediaTransportControlsSessionPlaybackStatus;
+
+namespace IslandBar;
+
+public partial class MainWindow
+{
+    static bool IsPlaying(Session s) => s.GetPlaybackInfo().PlaybackStatus == PlaybackStatus.Playing;
+
+    public static string Clock(TimeSpan t) => $"{(int)t.TotalMinutes}:{t.Seconds:00}";
+
+    // Windows prévient quand un lecteur change de morceau, d'état ou de position : la musique n'est relue qu'à ce moment-là,
+    // pas chaque seconde. Ces appels arrivent sur les fils de Windows : ils ne font que lever un drapeau.
+    const int MusicCheckEvery = 5; // relevé de secours, en secondes : un événement perdu ne fige pas la barre plus longtemps
+    const int ArtTries = 10; // pochette publiée après le titre : redemandée chaque seconde, mais pas sans fin à un lecteur qui n'en a pas
+    List<Session> followed = []; // gardés : sans référence, le ramasse-miettes couperait les abonnements
+    int musicMoved = 1, playersMoved = 1, titleMoved, timeMoved, pollQueued, musicAge, artTries;
+    GlobalSystemMediaTransportControlsSessionTimelineProperties time; // position lue en dernier, voir ShowProgress
+    bool seekable;
+
+    // now : le relevé part tout de suite, sans attendre le prochain passage.
+    void MusicMoved(bool now = true)
+    {
+        Volatile.Write(ref musicMoved, 1);
+        if (!now || Interlocked.Exchange(ref pollQueued, 1) == 1) return; // un changement de morceau lève plusieurs événements : un seul relevé
+        Dispatcher.BeginInvoke(async () =>
+        {
+            await Task.Delay(200); // laisse le lecteur publier la suite (pochette, position), comme après un clic, voir Control
+            Volatile.Write(ref pollQueued, 0);
+            Poll();
+        }, DispatcherPriority.Background);
+    }
+
+    void PlayerMoved(Session player, object e) => MusicMoved();
+    // Certains lecteurs publient leur position chaque seconde : elle ne se voit que panneau ouvert, voir PollMusic.
+    void TimeMoved(Session player, object e) => Volatile.Write(ref timeMoved, 1);
+    void TitleMoved(Session player, object e)
+    {
+        Volatile.Write(ref titleMoved, 1);
+        MusicMoved();
+    }
+
+    void FollowPlayers(IReadOnlyList<Session> players)
+    {
+        foreach (var old in followed)
+        {
+            try
+            {
+                old.PlaybackInfoChanged -= PlayerMoved;
+                old.MediaPropertiesChanged -= TitleMoved;
+                old.TimelinePropertiesChanged -= TimeMoved;
+            }
+            catch (Exception ex) when (ex is COMException or InvalidCastException or ObjectDisposedException) { } // lecteur fermé : plus rien à détacher
+        }
+        followed = [.. players];
+        foreach (var player in followed)
+        {
+            player.PlaybackInfoChanged += PlayerMoved;
+            player.MediaPropertiesChanged += TitleMoved;
+            player.TimelinePropertiesChanged += TimeMoved;
+        }
+    }
+
+    async Task PollMusic()
+    {
+        if (media == null)
+        {
+            media = await GlobalSystemMediaTransportControlsSessionManager.RequestAsync();
+            media.SessionsChanged += (_, _) =>
+            {
+                Volatile.Write(ref playersMoved, 1);
+                MusicMoved();
+            };
+            media.CurrentSessionChanged += (_, _) => MusicMoved();
+        }
+        var moved = Interlocked.Exchange(ref musicMoved, 0) == 1 || expanded && Interlocked.Exchange(ref timeMoved, 0) == 1;
+        var artMissing = session != null && BigArt.Fill == NoArt && artTries < ArtTries;
+        if (moved || artMissing || ++musicAge >= MusicCheckEvery)
+        {
+            musicAge = 0;
+            try { await ReadMusic(); }
+            catch
+            {
+                Volatile.Write(ref musicMoved, 1); // lecteur figé ou fermé en pleine lecture : à relire au passage suivant
+                Volatile.Write(ref titleMoved, 1); // son signal a peut-être été pris juste avant l'échec
+                throw;
+            }
+        }
+        ShowProgress();
+    }
+
+    async Task ReadMusic()
+    {
+        var players = media.GetSessions();
+        if (Interlocked.Exchange(ref playersMoved, 0) == 1 || players.Count != followed.Count) FollowPlayers(players);
+        var wasPlaying = playing;
+        var before = session?.SourceAppUserModelId;
+        session = players.FirstOrDefault(IsPlaying) ?? media.GetCurrentSession();
+        if (before != session?.SourceAppUserModelId) ForgetVolumes();
+        playing = session != null && IsPlaying(session);
+        if (playing != wasPlaying) ForgetVolumes(); // un flux de son s'ouvre ou se ferme avec la lecture, voir RefreshVolume
+        BigArt.Cursor = session != null ? Cursors.Hand : null;
+        PlayIcon.Data = playing ? PauseGeometry : PlayGeometry;
+
+        if (session == null)
+        {
+            (trackKey, track) = (null, null);
+            TrackTitle.Text = Strings.NothingPlaying;
+            TrackArtist.Text = MiniTitle.Text = "";
+            MiniArt.Fill = BigArt.Fill = NoArt;
+            SetAccent(NoArt);
+            TimeRow.Visibility = Visibility.Collapsed;
+            (time, volumes) = (null, null);
+            return;
+        }
+
+        // Relire le titre coûte 0,4 ms : seulement s'il a pu changer. Le lecteur l'a signalé, c'est un autre lecteur, une
+        // autre durée (le morceau suivant), la pochette manque encore, ou en secours tous les TrackCheckEvery relevés.
+        time = session.GetTimelineProperties();
+        seekable = session.GetPlaybackInfo().Controls.IsPlaybackPositionEnabled;
+        var retitled = Interlocked.Exchange(ref titleMoved, 0) == 1;
+        var shape = (session.SourceAppUserModelId, time.StartTime, time.EndTime);
+        if (track == null || retitled || shape != trackShape || BigArt.Fill == NoArt || ++trackAge >= TrackCheckEvery)
+        {
+            track = await session.TryGetMediaPropertiesAsync().AsTask().WaitAsync(PlayerTimeout);
+            (trackShape, trackAge) = (shape, 0);
+        }
+        var key = $"{session.SourceAppUserModelId}|{track.Title}|{track.Artist}";
+        // Certains lecteurs publient la pochette après le titre : on la redemande tant qu'elle manque.
+        // Signalé sans que le titre change : c'est souvent la pochette, publiée un instant après lui.
+        if (key != trackKey || BigArt.Fill == NoArt || retitled)
+        {
+            var next = key != trackKey;
+            if (next) // autre morceau, peut-être un autre onglet : autre flux de son
+            {
+                artTries = 0;
+                ForgetVolumes();
+            }
+            trackKey = key;
+            TrackTitle.Text = MiniTitle.Text = track.Title;
+            TrackArtist.Text = track.Artist;
+            var art = await LoadArt(track);
+            if (next || art != NoArt) MiniArt.Fill = BigArt.Fill = art; // même morceau : une pochette illisible ne chasse pas celle affichée
+            if (BigArt.Fill == NoArt) artTries++;
+            SetAccent(BigArt.Fill);
+        }
+    }
+
+    // Chaque seconde, panneau ouvert seulement : la position avance d'après la dernière lue, sans rien redemander au lecteur.
+    void ShowProgress()
+    {
+        if (!expanded || session == null || time == null) return;
+        duration = time.EndTime;
+        TimeRow.Visibility = time.EndTime > TimeSpan.Zero ? Visibility.Visible : Visibility.Collapsed;
+        if (time.EndTime <= TimeSpan.Zero) return;
+        ProgressTrack.IsHitTestVisible = seekable;
+        ProgressTrack.Cursor = seekable ? Cursors.Hand : null;
+        if (ProgressTrack.IsMouseCaptured) return; // le curseur tenu à la souris ne doit pas revenir en arrière
+        var position = time.Position + (playing ? DateTimeOffset.Now - time.LastUpdatedTime : TimeSpan.Zero);
+        if (position > time.EndTime) position = time.EndTime;
+        ProgressScale.ScaleX = position / time.EndTime;
+        TimeNow.Text = Clock(position);
+        TimeEnd.Text = Clock(time.EndTime);
+    }
+
+    void SetAccent(Brush art)
+    {
+        var color = art is ImageBrush { ImageSource: BitmapSource image } ? Accent(Pixels(image)) : Colors.White;
+        Color? next = art == NoArt ? null : color;
+        if (artwork == next) return;
+        artwork = next;
+        Paint();
+    }
+
+    static byte[] Pixels(BitmapSource image)
+    {
+        const double Side = 24; // assez pour la couleur dominante, sans parcourir une pochette entière
+        var small = new TransformedBitmap(image, new ScaleTransform(Side / image.PixelWidth, Side / image.PixelHeight));
+        var converted = new FormatConvertedBitmap(small, PixelFormats.Bgra32, null, 0);
+        var pixels = new byte[converted.PixelWidth * converted.PixelHeight * 4];
+        converted.CopyPixels(pixels, converted.PixelWidth * 4, 0);
+        return pixels;
+    }
+
+    // La teinte vive la plus présente, sans moyenne qui virerait au gris, éclaircie pour rester lisible sur le noir.
+    public static Color Accent(byte[] bgra)
+    {
+        const double Gray = 24, White = .25;
+        var bins = new Dictionary<int, (double Weight, double R, double G, double B)>();
+        for (var i = 0; i + 3 < bgra.Length; i += 4)
+        {
+            int b = bgra[i], g = bgra[i + 1], r = bgra[i + 2];
+            var weight = (Math.Max(r, Math.Max(g, b)) - Math.Min(r, Math.Min(g, b))) * bgra[i + 3] / 255.0;
+            if (weight < Gray) continue;
+            var bin = r >> 5 << 6 | g >> 5 << 3 | b >> 5;
+            bins.TryGetValue(bin, out var sum);
+            bins[bin] = (sum.Weight + weight, sum.R + r * weight, sum.G + g * weight, sum.B + b * weight);
+        }
+        if (bins.Count == 0) return Colors.White;
+        var best = bins.Values.MaxBy(s => s.Weight);
+        var peak = Math.Max(best.R, Math.Max(best.G, best.B));
+        byte Light(double channel) => (byte)Math.Round(255 * (channel / peak * (1 - White) + White));
+        return Color.FromRgb(Light(best.R), Light(best.G), Light(best.B));
+    }
+
+    // En cas d'échec, NoArt plutôt que la pochette du morceau précédent : elle sera redemandée au passage suivant.
+    async Task<Brush> LoadArt(GlobalSystemMediaTransportControlsSessionMediaProperties track)
+    {
+        if (track.Thumbnail == null) return NoArt;
+        try
+        {
+            using var thumbnail = await track.Thumbnail.OpenReadAsync().AsTask().WaitAsync(PlayerTimeout);
+            using var source = thumbnail.AsStreamForRead();
+            using var copy = new MemoryStream();
+            await source.CopyToAsync(copy).WaitAsync(PlayerTimeout); // un lecteur figé ne doit pas bloquer Poll
+            copy.Position = 0;
+            return new ImageBrush(Decode(copy)) { Stretch = Stretch.UniformToFill };
+        }
+        catch (Exception ex)
+        {
+            Log(ex);
+            return NoArt;
+        }
+    }
+
+    static BitmapImage Decode(Stream stream)
+    {
+        var image = new BitmapImage();
+        image.BeginInit();
+        image.CacheOption = BitmapCacheOption.OnLoad;
+        image.DecodePixelWidth = 128; // le double de la plus grande pochette affichée : une image 720p prendrait 3,7 Mo
+        image.StreamSource = stream;
+        image.EndInit();
+        image.Freeze();
+        return image;
+    }
+
+}

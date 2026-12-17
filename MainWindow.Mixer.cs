@@ -90,25 +90,58 @@ public partial class MainWindow
 
     void MixClick(object sender, RoutedEventArgs e) => Unfold(MixTab);
 
-    // Relu à chaque affichage seulement : une appli qui ouvre son son pendant ce temps apparaît au prochain affichage.
+    long nextMix;
+    int mixRevision;
+    readonly Dictionary<uint,(string Name, ImageSource Icon)> mixIcons = [];
+    void UpdateMixer()
+    {
+        if (!expanded || !MixTab.IsVisible || Mouse.Captured != null) return;
+        if (mixMeter?.IsEnabled!=true) { RefreshMixer(); return; }
+        bool dirty = AppVolume.Revision != mixRevision || Environment.TickCount64 >= nextMix;
+        if (!dirty && MixList.ItemsSource is List<MixRow> rows)
+        {
+            try
+            {
+                foreach (var row in rows)
+                {
+                    if (row.Playing != AppVolume.Active(row.Volumes)) { dirty = true; break; }
+                    var (level, muted) = AppVolume.Read(row.Volumes);
+                    if (Math.Abs(level-row.Level) > .001 || muted != row.Muted) row.Show(level,muted);
+                }
+            }
+            catch (Exception ex) when (ex is COMException or InvalidCastException) { dirty = true; }
+        }
+        if (!dirty) return;
+        RefreshMixer();
+        UpdateLayout();
+    }
     void RefreshMixer()
     {
+        mixRevision = AppVolume.Revision;
+        nextMix = Environment.TickCount64 + 15000;
         mixMeter ??= new DispatcherTimer(TimeSpan.FromSeconds(1.0 / BarFps), DispatcherPriority.Render, (_, _) => HearMixer(), Dispatcher);
         mixMeter.Start();
         List<MixRow> rows = [];
+        HashSet<uint> keep = [];
         try
         {
             foreach (var (pid, playing, volumes) in AppVolume.Mixer())
             {
-                var (name, exe) = pid == 0 ? (Strings.SystemSounds, null) : Sensors.App(pid);
-                if (name == null) continue; // fermée entre-temps
-                var row = new MixRow(name, exe == null ? null : FileIcon(exe), playing, volumes);
+                keep.Add(pid);
+                if (!mixIcons.TryGetValue(pid, out var info))
+                {
+                    var (name, exe) = pid == 0 ? (Strings.SystemSounds, null) : Sensors.App(pid);
+                    if (name == null) continue;
+                    mixIcons[pid] = info = (name, exe == null ? null : FileIcon(exe));
+                }
+                var row = new MixRow(info.Name, info.Icon, playing, volumes);
                 var (level, muted) = AppVolume.Read(volumes);
                 row.Show(level, muted);
                 rows.Add(row);
             }
         }
         catch (Exception ex) when (ex is COMException or InvalidCastException) { Log(ex); } // carte son débranchée : la liste lue jusque-là
+        foreach (var old in mixIcons.Keys.Except(keep).ToArray()) mixIcons.Remove(old);
         MixList.ItemsSource = rows.OrderByDescending(r => r.Playing).ThenBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
         NoMixText.Visibility = rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
@@ -119,9 +152,12 @@ public partial class MainWindow
         if (!expanded || MixTab.Visibility != Visibility.Visible || MixList.ItemsSource is not List<MixRow> rows)
         {
             mixMeter.Stop();
+            AppVolume.StopMixer();
+            MixList.ItemsSource = null;
+            mixIcons.Clear();
             return;
         }
-        foreach (var row in rows) row.Listen();
+        foreach (var row in rows) if (row.Playing || row.Sound > 0) row.Listen();
     }
 
     // Bouger le curseur remet le son : on veut entendre le volume qu'on choisit.

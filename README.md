@@ -8,7 +8,17 @@ Une barre minimale façon Dynamic Island pour Windows 11. Elle reste invisible t
 
 **[⬇ Télécharger IslandBar-Lite-Setup.exe](https://github.com/LKDM7/IslandBar-Lite/releases/latest/download/IslandBar-Lite-Setup.exe)**
 
+## 1.7.0 · Studio
+
+Dans **Réglages → Apparence et raccourcis**, choisis une teinte ou la couleur de la pochette, active le verre dépoli et règle l’opacité, les coins et les animations. Tu peux aussi afficher la barre sur tous les écrans ou la réduire jusqu’au survol. Le raccourci global et les touches de lecture se règlent séparément. Sur la barre fermée, la molette règle le volume, Maj + molette change de piste et le clic central lance ou suspend la lecture.
+
+<img src="assets/demo/home-170.png" alt="IslandBar 1.7.0" width="420">
+
+<details><summary>Ancienne interface</summary>
+
 <img src="assets/demo/demo-fr.gif" alt="Démonstration : la barre affiche une musique, une notification Discord, le panneau complet, les réglages puis le point du micro" width="420">
+
+</details>
 
 > Application conçue et codée avec **Claude Opus 5.5** d'Anthropic, dans Claude Code. Logo dessiné avec Codex.
 
@@ -43,7 +53,7 @@ Une barre minimale façon Dynamic Island pour Windows 11. Elle reste invisible t
 | `Suppr` | Effacer les notifications |
 | `Échap` | Fermer le panneau |
 
-Quand la barre est visible, un clic l'ouvre aussi. L'engrenage du panneau, ou un clic droit sur la barre, déroule les réglages : ne pas déranger, écran, applications à afficher et quitter. Une application y apparaît dès sa première notification. Tous ces choix restent enregistrés.
+Quand la barre est visible, un clic l'ouvre aussi. L'engrenage du panneau, ou un clic droit sur la barre, ouvre les réglages du Studio, des notifications et du système. Une application y apparaît dès sa première notification. Tous ces choix restent enregistrés.
 
 ## Notifications depuis un script
 

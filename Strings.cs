@@ -7,8 +7,9 @@ public static class Strings
 {
     static readonly bool French = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "fr";
 
-    static string T(string french, string english) => French ? french : english;
+    internal static string T(string french, string english) => French ? french : english;
 
+    public static string Studio => T("Apparence et raccourcis", "Appearance and shortcuts");
     public static string Previous => T("Précédent", "Previous");
     public static string PlayPause => T("Lecture / pause", "Play / pause");
     public static string Next => T("Suivant", "Next");

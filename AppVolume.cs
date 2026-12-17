@@ -27,10 +27,36 @@ static class AppVolume
 
     // Mixeur : les applis qui ont un flux de son ouvert, une entrée par processus (Chrome en ouvre plusieurs).
     // Les flux sont rendus pour être réglés ensuite sans relire les sessions, voir Capturing pour le coût de cette lecture.
+    sealed class MixWatch : IAudioSessionNotification
+    {
+        public int OnSessionCreated(IAudioSessionControl2 session) { Interlocked.Increment(ref revision); return 0; }
+    }
+    static int revision;
+    static readonly MixWatch mixWatch = new();
+    static readonly List<IAudioSessionManager2> mixManagers = [];
+    public static int Revision => Volatile.Read(ref revision);
+
+    public static void StopMixer()
+    {
+        foreach (var m in mixManagers)
+        {
+            try { m.UnregisterSessionNotification(mixWatch); }
+            catch (COMException) { }
+        }
+        mixManagers.Clear();
+    }
+
+    public static bool Active(List<ISimpleAudioVolume> list) => list.Any(volume =>
+    {
+        ((IAudioSessionControl2)volume).GetState(out var state);
+        return state == AudioSessionStateActive;
+    });
+
     public static List<(uint Pid, bool Playing, List<ISimpleAudioVolume> Volumes)> Mixer()
     {
+        StopMixer();
         var apps = new Dictionary<string, (uint Pid, bool Playing, List<ISimpleAudioVolume> Volumes)>(StringComparer.OrdinalIgnoreCase);
-        foreach (var (control, pid, process) in All())
+        foreach (var (control, pid, process) in All(watch:true))
         {
             control.GetState(out var state);
             if (state == AudioSessionStateExpired || process == "") continue; // appli fermée
@@ -134,22 +160,36 @@ static class AppVolume
         All().Where(session => Matches(sourceApp, session.Process)).Select(session => (T)session.Control);
 
     // Parcourt toutes les sorties actives : une app peut être routée ailleurs que sur la sortie par défaut.
-    static IEnumerable<(IAudioSessionControl2 Control, uint Pid, string Process)> All()
+    static IEnumerable<(IAudioSessionControl2 Control, uint Pid, string Process)> All(bool watch=false)
     {
         var enumerator = (IMMDeviceEnumerator)new MMDeviceEnumerator();
         enumerator.EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE, out var devices);
-        devices.GetCount(out var deviceCount);
-        for (var d = 0; d < deviceCount; d++)
+        try
         {
-            Manager(devices, d).GetSessionEnumerator(out var sessions);
-            sessions.GetCount(out var sessionCount);
-            for (var s = 0; s < sessionCount; s++)
+            devices.GetCount(out var deviceCount);
+            for (var d = 0; d < deviceCount; d++)
             {
-                sessions.GetSession(s, out var control);
-                control.GetProcessId(out var pid);
-                yield return (control, pid, ProcessName(pid));
+                var manager = Manager(devices, d);
+                if (watch)
+                {
+                    manager.RegisterSessionNotification(mixWatch);
+                    mixManagers.Add(manager);
+                }
+                manager.GetSessionEnumerator(out var sessions);
+                try
+                {
+                    sessions.GetCount(out var sessionCount);
+                    for (var s = 0; s < sessionCount; s++)
+                    {
+                        sessions.GetSession(s, out var control);
+                        control.GetProcessId(out var pid);
+                        yield return (control, pid, ProcessName(pid));
+                    }
+                }
+                finally { Marshal.ReleaseComObject(sessions); }
             }
         }
+        finally { Marshal.ReleaseComObject(devices); Marshal.ReleaseComObject(enumerator); }
     }
 
     static IAudioSessionManager2 Manager(IMMDeviceCollection devices, int index)

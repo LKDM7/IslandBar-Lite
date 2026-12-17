@@ -19,7 +19,7 @@ static class Updater
 
     static HttpClient CreateClient()
     {
-        var client = new HttpClient { Timeout = TimeSpan.FromMinutes(10) }; // l'installateur pèse 46 Mo
+        var client = new HttpClient { MaxResponseContentBufferSize = 1024 * 1024, Timeout = TimeSpan.FromMinutes(10) }; // l'installateur pèse 46 Mo
         client.DefaultRequestHeaders.UserAgent.ParseAdd("IslandBar");
         return client;
     }
@@ -33,42 +33,93 @@ static class Updater
         using var patience = new CancellationTokenSource(TimeSpan.FromSeconds(15)); // Http attend 10 min, pour l'installateur
         using var response = await Http.GetAsync(Latest, patience.Token);
         response.EnsureSuccessStatusCode();
-        return Parse(await response.Content.ReadAsStringAsync(patience.Token), Current);
+        var json = await response.Content.ReadAsStringAsync(patience.Token);
+        var release = Parse(json, Current);
+        if (release != null) return release;
+        using var doc = JsonDocument.Parse(json);
+        var tag = Field(doc.RootElement, "tag_name");
+        if (!ValidTag(tag, out _) || IsNewer(tag, Current)) throw new InvalidDataException("Publication incomplète");
+        return null;
+    }
+
+    static string Field(JsonElement obj, string name) =>
+        obj.ValueKind == JsonValueKind.Object && obj.TryGetProperty(name, out var value)
+        && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+
+    static bool ValidTag(string tag, out Version version)
+    {
+        version = null;
+        return tag is { Length: > 1 and < 40 } && tag[0] == 'v' && Version.TryParse(tag[1..], out version)
+            && version.Build >= 0 && version.Revision < 0 && tag == $"v{version}";
     }
 
     public static Release Parse(string json, Version current)
     {
         using var document = JsonDocument.Parse(json);
         var root = document.RootElement;
-        var tag = root.GetProperty("tag_name").GetString();
-        if (!IsNewer(tag, current)) return null;
-        foreach (var asset in root.GetProperty("assets").EnumerateArray())
+        var tag = Field(root, "tag_name");
+        if (!IsNewer(tag, current) || !root.TryGetProperty("assets", out var assets)
+            || assets.ValueKind != JsonValueKind.Array) return null;
+        foreach (var asset in assets.EnumerateArray())
         {
-            if (asset.GetProperty("name").GetString() != Setup) continue;
-            var url = new Uri(asset.GetProperty("browser_download_url").GetString()).AbsoluteUri; // résout les "../"
-            var digest = asset.TryGetProperty("digest", out var value) ? value.GetString() : null;
-            // Sans empreinte vérifiable ou hors du dépôt, on préfère ne rien proposer.
-            if (url.StartsWith(Downloads, StringComparison.Ordinal) && digest?.StartsWith("sha256:", StringComparison.Ordinal) == true)
-                return new(tag, url, digest["sha256:".Length..]);
+            if (Field(asset, "name") != Setup) continue;
+            var url = Field(asset, "browser_download_url");
+            var digest = Field(asset, "digest");
+            if (url == $"{Downloads}{tag}/{Setup}" && digest is { Length: 71 }
+                && digest.StartsWith("sha256:", StringComparison.Ordinal) && digest[7..].All(Uri.IsHexDigit))
+                return new(tag, url, digest[7..]);
         }
         return null;
     }
 
     public static bool IsNewer(string tag, Version current) =>
-        Version.TryParse(tag?.TrimStart('v'), out var latest)
-        && latest.CompareTo(new Version(current.Major, current.Minor, current.Build)) > 0;
+        ValidTag(tag, out var latest) && latest > new Version(current.Major, current.Minor, Math.Max(0, current.Build));
 
-    public static bool Verified(byte[] file, string sha256) =>
-        Convert.ToHexString(SHA256.HashData(file)).Equals(sha256, StringComparison.OrdinalIgnoreCase);
+    internal static async Task CopyBounded(Stream source, Stream destination, long limit, CancellationToken token)
+    {
+        var buffer = new byte[65536];
+        int count;
+        while ((count = await source.ReadAsync(buffer, token).ConfigureAwait(false)) != 0)
+        {
+            if ((limit -= count) < 0) throw new InvalidDataException("Installateur trop volumineux");
+            await destination.WriteAsync(buffer.AsMemory(0, count), token).ConfigureAwait(false);
+        }
+    }
 
-    // L'installateur ferme l'île, la remplace et la relance.
+    internal static async Task<bool> Verified(Stream input, string sha256, CancellationToken token)
+    {
+        var hash = await SHA256.HashDataAsync(input, token).ConfigureAwait(false);
+        return Convert.ToHexString(hash).Equals(sha256, StringComparison.OrdinalIgnoreCase);
+    }
+
     public static async Task Install(Release release)
     {
-        var file = await Http.GetByteArrayAsync(release.Url);
-        if (!Verified(file, release.Sha256)) throw new InvalidDataException("Empreinte de l'installateur incorrecte");
-        // shortcut: l'installateur reste dans le dossier temporaire, à supprimer au lancement si l'on veut libérer ces 46 Mo
-        var path = Path.Combine(Path.GetTempPath(), Setup);
-        await File.WriteAllBytesAsync(path, file);
-        Process.Start(path, "/SILENT /SUPPRESSMSGBOXES /NORESTART").Dispose();
+        using var patience = new CancellationTokenSource(TimeSpan.FromMinutes(10));
+        var token = patience.Token;
+        const int limit = 128 * 1024 * 1024;
+        using var response = await Http.GetAsync(release.Url, HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
+        response.EnsureSuccessStatusCode();
+        if (response.RequestMessage?.RequestUri?.Scheme != Uri.UriSchemeHttps || response.Content.Headers.ContentLength > limit)
+            throw new InvalidDataException("Téléchargement refusé");
+        var folder = Directory.CreateTempSubdirectory("IslandBar-");
+        var path = Path.Combine(folder.FullName, Setup);
+        try
+        {
+            using var source = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false);
+            using (var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, 65536, true))
+                await CopyBounded(source, file, limit, token).ConfigureAwait(false);
+            // Conserver le verrou de lecture entre le contrôle sur disque et le lancement.
+            using var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 65536, true);
+            if (!await Verified(input, release.Sha256, token).ConfigureAwait(false))
+                throw new InvalidDataException("Empreinte de l’installateur incorrecte");
+            using var setup = Process.Start(new ProcessStartInfo(path, "/SILENT /SUPPRESSMSGBOXES /NORESTART")
+                { UseShellExecute = false, WorkingDirectory = folder.FullName }) ?? throw new IOException("Démarrage impossible");
+        }
+        catch
+        {
+            try { File.Delete(path); folder.Delete(); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Trace.WriteLine(ex); }
+            throw;
+        }
     }
 }

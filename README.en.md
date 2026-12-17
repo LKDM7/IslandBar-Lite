@@ -8,7 +8,17 @@ A minimal Dynamic Island style bar for Windows 11. It stays invisible until ther
 
 **[⬇ Download IslandBar-Lite-Setup.exe](https://github.com/LKDM7/IslandBar-Lite/releases/latest/download/IslandBar-Lite-Setup.exe)**
 
+## 1.7.0 · Studio
+
+Open **Settings → Appearance and shortcuts** to choose a tint, follow the album artwork, switch on frosted glass, adjust opacity, corners and animations, or show the island on all displays. The ultra-compact view expands on hover. You can change the global shortcut and media keys independently of the appearance. On the closed bar, scroll for volume, Shift + scroll to change tracks or middle-click to play and pause.
+
+<img src="assets/demo/home-170.png" alt="IslandBar 1.7.0" width="420">
+
+<details><summary>Earlier interface</summary>
+
 <img src="assets/demo/demo-en.gif" alt="Demo: the bar shows a track, a Discord notification, the full panel, the settings, then the microphone dot" width="420">
+
+</details>
 
 > Designed and coded with Anthropic's **Claude Opus 5.5**, in Claude Code. Logo drawn with Codex.
 
@@ -43,7 +53,7 @@ A minimal Dynamic Island style bar for Windows 11. It stays invisible until ther
 | `Delete` | Clear notifications |
 | `Esc` | Close the panel |
 
-When the bar is visible, a click opens it too. The gear in the panel, or a right click on the bar, opens the settings: do not disturb, screen, apps to show and quit. An app appears there after its first notification. All these choices are saved.
+When the bar is visible, a click opens it too. The gear in the panel, or a right click on the bar, opens Studio, notification and system settings. An app appears there after its first notification. All these choices are saved.
 
 ## Notifications from a script
 

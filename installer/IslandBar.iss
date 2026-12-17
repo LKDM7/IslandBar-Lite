@@ -23,7 +23,7 @@ WizardStyle=modern
 ShowLanguageDialog=no
 SetupIconFile=..\assets\logo\IslandBar.ico
 UninstallDisplayIcon={app}\IslandBar.exe
-CloseApplications=force
+CloseApplications=yes
 RestartApplications=no
 
 [Languages]
@@ -62,8 +62,8 @@ Filename: "{app}\IslandBar.exe"; Description: "{cm:LaunchNow}"; Flags: nowait po
 Filename: "{app}\IslandBar.exe"; Flags: nowait; Check: WizardSilent
 
 [UninstallRun]
+Filename: "{app}\IslandBar.exe"; Parameters: "--quit"; Flags: runhidden waituntilterminated; RunOnceId: "StopIslandBar"
 Filename: "{app}\IslandBar.exe"; Parameters: "--restore-banners"; Flags: runhidden waituntilterminated; RunOnceId: "RestoreBanners"
-Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM IslandBar.exe"; Flags: runhidden; RunOnceId: "StopIslandBar"
 Filename: "powershell.exe"; Parameters: "-NoProfile -NonInteractive -WindowStyle Hidden -Command ""Unregister-ScheduledTask -TaskName 'IslandBar' -Confirm:$false -ErrorAction SilentlyContinue"""; Flags: runhidden waituntilterminated; RunOnceId: "RemoveAutostart"
 
 ; Le jeton Discord ne doit pas survivre à la désinstallation. Pas le dossier entier : la version complète y garde aussi ses

@@ -35,13 +35,21 @@ static class Tests
             && !Updater.IsNewer("v1.0.9", new(1, 1, 0, 0))
             && !Updater.IsNewer("nimportequoi", new(1, 1, 0, 0))
             && !Updater.IsNewer(null, new(1, 1, 0, 0))
-            && Updater.Parse(Asset("v1.2.0", GoodUrl, "sha256:ab"), new(1, 1, 0, 0)) is { Tag: "v1.2.0", Url: GoodUrl, Sha256: "ab" }
-            && Updater.Parse(Asset("v1.1.0", GoodUrl, "sha256:ab"), new(1, 1, 0, 0)) == null
-            && Updater.Parse(Asset("v1.2.0", "https://pirate.example/IslandBar-Lite-Setup.exe", "sha256:ab"), new(1, 1, 0, 0)) == null
-            && Updater.Parse(Asset("v1.2.0", "https://github.com/LKDM7/IslandBar-Lite/releases/download/../../../../pirate/x.exe", "sha256:ab"), new(1, 1, 0, 0)) == null
+            && Updater.Parse(Asset("v1.2.0", GoodUrl, "sha256:" + Hash), new(1, 1, 0, 0)) is { Tag: "v1.2.0", Url: GoodUrl, Sha256: Hash }
+            && Updater.Parse(Asset("v1.1.0", GoodUrl, "sha256:" + Hash), new(1, 1, 0, 0)) == null
+            && Updater.Parse(Asset("v1.2.0", "https://pirate.example/IslandBar-Lite-Setup.exe", "sha256:" + Hash), new(1, 1, 0, 0)) == null
+            && Updater.Parse(Asset("v1.2.0", "https://github.com/LKDM7/IslandBar-Lite/releases/download/../../../../pirate/x.exe", "sha256:" + Hash), new(1, 1, 0, 0)) == null
             && Updater.Parse(Asset("v1.2.0", GoodUrl, "md5:ab"), new(1, 1, 0, 0)) == null
-            && Updater.Verified("abc"u8.ToArray(), "BA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD")
-            && !Updater.Verified("abd"u8.ToArray(), "BA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD")
+            && !Updater.IsNewer("vv1.2.0", new(1,1,0))
+            && !Updater.IsNewer("v1.2.0.0", new(1,1,0))
+            && Updater.Parse(Asset("v1.3.0", GoodUrl, "sha256:" + Hash), new(1,1,0)) == null
+            && Updater.Parse(Asset("v1.2.0", GoodUrl, "sha256:ab"), new(1,1,0)) == null
+            && Updater.Parse(Asset("v1.2.0", GoodUrl, "sha256:" + new string('z',64)), new(1,1,0)) == null
+            && Updater.Parse("{}", new(1,1,0)) == null
+            && DownloadLimits()
+            && MainWindow.ThemeColor("bad") == MainWindow.ThemeColor(null)
+            && Settings.Parse("""{"Motion":9,"Radius":-1,"Opacity":0,"Keys":null,"Mods":0,"Shortcut":333}""")
+                is { Motion:2, Radius:12, Opacity:65, Keys.Count:0, Mods:3, Shortcut:0 }
             && JsonSerializer.Deserialize<Settings>(JsonSerializer.Serialize(new Settings { Apps = { ["x"] = new("X", true) } })).Apps["x"] == new AppChoice("X", true)
             && JsonSerializer.Deserialize<Settings>(JsonSerializer.Serialize(new Settings { Quiet = true })).Quiet
             && !JsonSerializer.Deserialize<Settings>("{\"Apps\":{}}").Quiet
@@ -154,6 +162,21 @@ static class Tests
                 && !Settings.Load(path + ".absent").Unreadable;
         }
         finally { System.IO.File.Delete(path); }
+    }
+
+    const string Hash = "BA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD";
+    static bool DownloadLimits()
+    {
+        using var src = new System.IO.MemoryStream("abc"u8.ToArray());
+        using var dst = new System.IO.MemoryStream();
+        Updater.CopyBounded(src, dst, 3, default).GetAwaiter().GetResult();
+        dst.Position = 0;
+        if (!Updater.Verified(dst, Hash.ToLowerInvariant(), default).GetAwaiter().GetResult()) return false;
+        dst.Position = 1;
+        if (Updater.Verified(dst, Hash, default).GetAwaiter().GetResult()) return false;
+        src.Position = 0;
+        try { Updater.CopyBounded(src, dst, 2, default).GetAwaiter().GetResult(); return false; }
+        catch (System.IO.InvalidDataException) { return dst.Length == 3; }
     }
 
     const string GoodUrl = "https://github.com/LKDM7/IslandBar-Lite/releases/download/v1.2.0/IslandBar-Lite-Setup.exe";
