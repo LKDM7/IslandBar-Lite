@@ -63,7 +63,7 @@ public partial class MainWindow
                 current = await listener.GetNotificationsAsync(NotificationKinds.Toast).AsTask().WaitAsync(PlayerTimeout);
             }
             catch (UnauthorizedAccessException) { AccessLost(); return; }
-            if (shuttingDown) return;
+            if (shuttingDown || listener == null) return;
             foreach (var n in current.OrderBy(n => n.CreationTime))
             {
                 if (!seen.Add(n.Id)) continue;

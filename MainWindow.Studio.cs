@@ -47,7 +47,7 @@ public partial class MainWindow
     int bindingId;
     uint defaultKey => Trial.Isolated && !Trial.Test ? 0x49u : MapVirtualKeyW(ScanCodeSquare, MAPVK_VSC_TO_VK);
     uint ActiveKey => settings.Shortcut == 0 ? defaultKey : settings.Shortcut;
-    double Pace => settings.Motion switch { 0 => 0, 2 => .62, _ => 1 };
+    double Pace => !SystemParameters.ClientAreaAnimation ? 0 : settings.Motion switch { 0 => 0, 2 => .62, _ => 1 };
     TimeSpan Motion(double ms) => TimeSpan.FromMilliseconds(ms * Pace);
     static Visibility VisibleIf(bool show) => show ? Visibility.Visible : Visibility.Collapsed;
 
@@ -225,11 +225,14 @@ public partial class MainWindow
 
     void AnimatePage(FrameworkElement page)
     {
-        if (!expanded || Pace == 0) return;
+        page.BeginAnimation(OpacityProperty, null);
+        page.RenderTransform = Transform.Identity;
+        if (!expanded || Pace == 0 || InputManager.Current.MostRecentInputDevice is KeyboardDevice) return;
         var offset = new TranslateTransform();
         page.RenderTransform = offset;
-        offset.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(8, 0, Motion(205)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
-        page.BeginAnimation(OpacityProperty, new DoubleAnimation(.25, 1, Motion(170)));
+        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+        offset.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(5, 0, Motion(155)) { EasingFunction = ease, FillBehavior = FillBehavior.Stop });
+        page.BeginAnimation(OpacityProperty, new DoubleAnimation(.55, 1, Motion(130)) { EasingFunction = ease, FillBehavior = FillBehavior.Stop });
     }
 
     void RefreshMirrors()

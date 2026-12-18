@@ -14,7 +14,7 @@ static class Tests
         var t = new DateTime(2026, 1, 1);
         var main = new Monitor(@"\\.\DISPLAY1", 0, 0, 2560, 1392, true);
         var side = new Monitor(@"\\.\DISPLAY2", -1920, 156, 1920, 1236, false);
-        var ok = Note.From(["Alice (#general, Serveur)", "salut\nça va"], t) is { Title: "Alice (#general, Serveur)", Body: "salut ça va", Initial: "A" }
+        var ok = MotionAndProfiles() && Note.From(["Alice (#general, Serveur)", "salut\nça va"], t) is { Title: "Alice (#general, Serveur)", Body: "salut ça va", Initial: "A" }
             && Note.From([], t) is { Title: "Discord", Body: "", Initial: "D" }
             && Note.From(["😀 Bob"], t).Initial == "😀"
             && Note.From([""], t).Initial == ""
@@ -147,6 +147,36 @@ static class Tests
             && Math.Abs(MainWindow.BarScale(.72, 2) - .675) < 1e-9; // 3e barre : un aller dure .48 s
         Console.WriteLine(ok ? "Tests OK" : "Tests KO");
         return ok ? 0 : 1;
+    }
+
+    static bool MotionAndProfiles()
+    {
+        static double At(int hz)
+        {
+            double x = 96, v = 0;
+            for (int i = 0; i < hz / 6; i++)
+                (x, v) = MainWindow.Spring(x, v, 420, 1d / hz);
+            return x;
+        }
+        var a = At(60);
+        if (a is < 395 or > 420 || Math.Abs(a - At(144)) > 1e-8) return false;
+        var (p, speed) = MainWindow.Spring(a, 200, 28, .02);
+        if (p >= a || speed >= 0 || p < 28) return false;
+        var row = new MixRow("Radio", null, true, []) { ProcessKey = "radio" };
+        row.Show(.25, true);
+        var saved = new Settings();
+        saved.AudioProfiles["Jeu"] = MainWindow.CaptureLevels([row]);
+        row.Show(.8, false);
+        var restored = Settings.Parse(JsonSerializer.Serialize(saved));
+        var other = new MixRow("Reader", null, false, []) { ProcessKey = "reader" };
+        other.Show(.7, true);
+        var profile = restored.AudioProfiles["jeu"];
+        profile["closed"] = new(.1f,false);
+        int writes = 0;
+        if (MainWindow.RestoreLevels([other, row],profile,(_,_) => writes++, ex => throw ex) != 1
+            || writes != 1 || row.Level != .25 || !row.Muted || other.Level != .7 || !other.Muted) return false;
+        return restored.AudioProfiles["jeu"]["RADIO"] == new MixLevel(.25f, true)
+            && Settings.Parse("""{"AudioProfiles":{"X":{"bad":{"Level":3},"other":null}}}""").AudioProfiles.Count == 0;
     }
 
     // Fichier verrouillé (antivirus, sauvegarde) : les défauts servent, mais Save ne doit pas écraser les vrais réglages.

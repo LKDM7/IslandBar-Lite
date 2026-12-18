@@ -52,7 +52,7 @@ static class AppVolume
         return state == AudioSessionStateActive;
     });
 
-    public static List<(uint Pid, bool Playing, List<ISimpleAudioVolume> Volumes)> Mixer()
+    public static List<(string Process, uint Pid, bool Playing, List<ISimpleAudioVolume> Volumes)> Mixer()
     {
         StopMixer();
         var apps = new Dictionary<string, (uint Pid, bool Playing, List<ISimpleAudioVolume> Volumes)>(StringComparer.OrdinalIgnoreCase);
@@ -64,7 +64,7 @@ static class AppVolume
             app.Volumes.Add((ISimpleAudioVolume)control);
             apps[process] = app with { Playing = app.Playing || state == AudioSessionStateActive };
         }
-        return apps.Values.ToList();
+        return apps.Select(pair => (pair.Key, pair.Value.Pid, pair.Value.Playing, pair.Value.Volumes)).ToList();
     }
 
     // Tous les flux d'une appli ont le même réglage : on lit le premier, on les règle ensemble.
@@ -84,8 +84,9 @@ static class AppVolume
         {
             try
             {
+                if (muted) volume.SetMute(1, ref context);
                 volume.SetMasterVolume(level, ref context);
-                volume.SetMute(muted ? 1 : 0, ref context);
+                if (!muted) volume.SetMute(0, ref context);
             }
             catch (COMException) when (++failed < volumes.Count) { }
         }

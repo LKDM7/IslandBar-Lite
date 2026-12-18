@@ -19,6 +19,7 @@ public sealed class MixRow : INotifyPropertyChanged
     const double Fall = .06; // par relevé : le vert retombe en douceur au lieu de trembler avec chaque crête
     readonly List<AppVolume.IAudioMeterInformation> meters; // l'autre face des mêmes flux, voir AppVolume.Sessions
 
+    internal string ProcessKey { get; init; }
     public string Name { get; }
     public string Initial => StringInfo.GetNextTextElement(Name).ToUpperInvariant();
     public ImageSource Icon { get; }
@@ -125,7 +126,7 @@ public partial class MainWindow
         HashSet<uint> keep = [];
         try
         {
-            foreach (var (pid, playing, volumes) in AppVolume.Mixer())
+            foreach (var (process, pid, playing, volumes) in AppVolume.Mixer())
             {
                 keep.Add(pid);
                 if (!mixIcons.TryGetValue(pid, out var info))
@@ -134,7 +135,7 @@ public partial class MainWindow
                     if (name == null) continue;
                     mixIcons[pid] = info = (name, exe == null ? null : FileIcon(exe));
                 }
-                var row = new MixRow(info.Name, info.Icon, playing, volumes);
+                var row = new MixRow(info.Name, info.Icon, playing, volumes) { ProcessKey = process };
                 var (level, muted) = AppVolume.Read(volumes);
                 row.Show(level, muted);
                 rows.Add(row);
@@ -151,7 +152,7 @@ public partial class MainWindow
     {
         if (!expanded || MixTab.Visibility != Visibility.Visible || MixList.ItemsSource is not List<MixRow> rows)
         {
-            mixMeter.Stop();
+            mixMeter?.Stop();
             AppVolume.StopMixer();
             MixList.ItemsSource = null;
             mixIcons.Clear();

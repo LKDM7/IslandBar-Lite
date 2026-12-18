@@ -8,6 +8,12 @@ A minimal Dynamic Island style bar for Windows 11. It stays invisible until ther
 
 **[⬇ Download IslandBar-Lite-Setup.exe](https://github.com/LKDM7/IslandBar-Lite/releases/latest/download/IslandBar-Lite-Setup.exe)**
 
+## 1.8.0 · Mixer profiles and motion
+
+In **Mixer**, set app volumes and mute switches, then click **+ Profile**. Type a name and press Enter. Click the saved name to apply the settings to currently available apps, matched by process name. Click again after opening another app. Master volume and output device stay unchanged. Save under the same name and confirm to update a profile. Click **×** twice to delete it.
+
+Island transitions follow elapsed time between frames and respect both the Windows animation preference and the **Animations** setting in Studio.
+
 ## 1.7.0 · Studio
 
 Open **Settings → Appearance and shortcuts** to choose a tint, follow the album artwork, switch on frosted glass, adjust opacity, corners and animations, or show the island on all displays. The ultra-compact view expands on hover. You can change the global shortcut and media keys independently of the appearance. On the closed bar, scroll for volume, Shift + scroll to change tracks or middle-click to play and pause.

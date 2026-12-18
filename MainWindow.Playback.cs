@@ -70,17 +70,22 @@ public partial class MainWindow
         }
     }
 
+    void SessionsChanged(GlobalSystemMediaTransportControlsSessionManager sender, SessionsChangedEventArgs args)
+    {
+        Volatile.Write(ref playersMoved, 1);
+        MusicMoved();
+    }
+
+    void CurrentChanged(GlobalSystemMediaTransportControlsSessionManager sender, CurrentSessionChangedEventArgs args) => MusicMoved();
+
     async Task PollMusic()
     {
         if (media == null)
         {
-            media = await GlobalSystemMediaTransportControlsSessionManager.RequestAsync();
-            media.SessionsChanged += (_, _) =>
-            {
-                Volatile.Write(ref playersMoved, 1);
-                MusicMoved();
-            };
-            media.CurrentSessionChanged += (_, _) => MusicMoved();
+            var manager = await GlobalSystemMediaTransportControlsSessionManager.RequestAsync();
+            media = manager;
+            media.SessionsChanged += SessionsChanged;
+            media.CurrentSessionChanged += CurrentChanged;
         }
         var moved = Interlocked.Exchange(ref musicMoved, 0) == 1 || expanded && Interlocked.Exchange(ref timeMoved, 0) == 1;
         var artMissing = session != null && BigArt.Fill == NoArt && artTries < ArtTries;
@@ -131,7 +136,10 @@ public partial class MainWindow
         var shape = (session.SourceAppUserModelId, time.StartTime, time.EndTime);
         if (track == null || retitled || shape != trackShape || BigArt.Fill == NoArt || ++trackAge >= TrackCheckEvery)
         {
-            track = await session.TryGetMediaPropertiesAsync().AsTask().WaitAsync(PlayerTimeout);
+            var source = session;
+            var properties = await source.TryGetMediaPropertiesAsync().AsTask().WaitAsync(PlayerTimeout);
+            if (session != source) return;
+            track = properties;
             (trackShape, trackAge) = (shape, 0);
         }
         var key = $"{session.SourceAppUserModelId}|{track.Title}|{track.Artist}";
@@ -149,6 +157,7 @@ public partial class MainWindow
             TrackTitle.Text = MiniTitle.Text = track.Title;
             TrackArtist.Text = track.Artist;
             var art = await LoadArt(track);
+            if (session == null) return;
             if (next || art != NoArt) MiniArt.Fill = BigArt.Fill = art; // même morceau : une pochette illisible ne chasse pas celle affichée
             if (BigArt.Fill == NoArt) artTries++;
             SetAccent(BigArt.Fill);

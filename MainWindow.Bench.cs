@@ -80,6 +80,18 @@ public partial class MainWindow
                 Apply();
                 settings.Tiny=false;
             }
+            if (Environment.GetCommandLineArgs().Contains("--modules-demo"))
+            {
+                settings.AudioProfiles["Jeu"] = new() { ["Example"] = new(.25f,false) };
+                settings.AudioProfiles["Travail"] = new() { ["Example"] = new(.5f,true) };
+                ListProfiles();
+                Unfold(MixTab);
+                profileEditor.Visibility = Visibility.Visible;
+                await Snapshot("profiles");
+                if (!ProfilePanel.IsVisible || Pill.Height > Height) throw new InvalidOperationException("Profiles");
+                Write("modules done");
+                return;
+            }
             Unfold(SettingsMenu);
             StudioHeader.IsChecked = true;
             await Snapshot("studio");

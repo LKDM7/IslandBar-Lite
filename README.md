@@ -8,6 +8,12 @@ Une barre minimale façon Dynamic Island pour Windows 11. Elle reste invisible t
 
 **[⬇ Télécharger IslandBar-Lite-Setup.exe](https://github.com/LKDM7/IslandBar-Lite/releases/latest/download/IslandBar-Lite-Setup.exe)**
 
+## 1.8.0 · Profils audio et animations
+
+Dans **Mixeur**, règle le volume et le mode muet des applications, puis clique sur **+ Profil**. Donne un nom au profil et appuie sur Entrée. Un clic sur son nom applique les réglages aux applis présentes, identifiées par leur nom de processus. Les applis ouvertes plus tard restent inchangées jusqu’au prochain clic. Le volume général et le périphérique de sortie restent inchangés. Pour actualiser un profil, réutilise son nom et confirme le remplacement. Deux clics sur **×** le suppriment.
+
+L’animation de la barre suit le temps écoulé entre les images. Les transitions respectent la désactivation des animations de Windows et le réglage **Animations** du Studio.
+
 ## 1.7.0 · Studio
 
 Dans **Réglages → Apparence et raccourcis**, choisis une teinte ou la couleur de la pochette, active le verre dépoli et règle l’opacité, les coins et les animations. Tu peux aussi afficher la barre sur tous les écrans ou la réduire jusqu’au survol. Le raccourci global et les touches de lecture se règlent séparément. Sur la barre fermée, la molette règle le volume, Maj + molette change de piste et le clic central lance ou suspend la lecture.

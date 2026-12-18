@@ -70,7 +70,6 @@ public partial class MainWindow : Window
     const int QUNS_BUSY = 2, QUNS_RUNNING_D3D_FULL_SCREEN = 3, QUNS_PRESENTATION_MODE = 4;
 
     const double ToastSeconds = 5, MaxNotes = 30, VolumeStep = .05, BarFps = 15;
-    const double Stiffness = 230, Damping = 23; // amortissement < 1 : le léger rebond façon iOS
     const double HoldMs = 250, BarEdge = 20, HomeSnap = 60; // BarEdge : du bord de la fenêtre au milieu de la barre
 
     static readonly Geometry PlayGeometry = Geometry.Parse("M7 4.5v15l12.5-7.5z");
@@ -132,6 +131,7 @@ public partial class MainWindow : Window
         barScales = Bars.Children.Cast<UIElement>().Select(bar => (ScaleTransform)(bar.RenderTransform = new ScaleTransform(1, .35))).ToArray();
         wave = new DispatcherTimer(TimeSpan.FromSeconds(1.0 / BarFps), DispatcherPriority.Render, (_, _) => Wave(), Dispatcher) { IsEnabled = false };
         hold = new DispatcherTimer(TimeSpan.FromMilliseconds(HoldMs), DispatcherPriority.Input, (_, _) => Lift(), Dispatcher) { IsEnabled = false };
+        BuildProfiles();
         Studio();
         Paint();
         NoAlerts.Text=Strings.T("Tout est à jour","You're all caught up");
@@ -206,13 +206,10 @@ public partial class MainWindow : Window
         Environment.Exit(1); // pas de fermeture normale : l'île déjà lancée garde les bannières coupées, voir OnClosed
     }
 
-    async void OnLoaded(object sender, RoutedEventArgs e)
+    async Task StartNotifications()
     {
-        VersionText.Text = AppVersion;
-        if (Trial.Test) { await Bench(); return; }
-        Trial.Listen(this);
-        RefreshMirrors();
-        try { Trial.StartGuard(); } catch(Exception ex) { Log(ex); }
+        firstNotificationPoll = true;
+        Empty.Text = "";
         await Safe(async () =>
         {
             var windows = UserNotificationListener.Current;
@@ -229,6 +226,17 @@ public partial class MainWindow : Window
             catch (Exception ex) { Log(ex); } // registre ou réglages inaccessibles : Windows garde ses bannières, l'île écoute quand même
         }
         else AccessLost();
+    }
+
+    async void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        VersionText.Text = AppVersion;
+        if (Trial.Test) { await Bench(); return; }
+        Trial.Listen(this);
+        RefreshMirrors();
+        try { Trial.StartGuard(); } catch(Exception ex) { Log(ex); }
+        await StartNotifications();
+        if (shuttingDown) return;
         _ = new DiscordRpc((title, link) => channelLinks[title] = link, Log).Run();
         Poll();
         // shortcut: polling 1 s au lieu des events, une seule boucle pour tout ; passer aux events si l'app est packagée MSIX
@@ -377,6 +385,8 @@ public partial class MainWindow : Window
         if (!expanded) return;
         if (recording) { CaptureKey(e); return; }
         if (Keyboard.FocusedElement is Slider && e.Key is Key.Left or Key.Right or Key.Up or Key.Down) return;
+        if (Keyboard.FocusedElement is TextBox && e.Key is not (Key.Escape or Key.Tab)) return;
+        if (MixTab.IsVisible && e.Key is Key.Enter or Key.Delete) return;
         switch (CommandFor(e.Key))
         {
             case Key.Escape: Collapse(restoreFocus: true); break;
@@ -408,6 +418,7 @@ public partial class MainWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         shuttingDown=true;
+        CompositionTarget.Rendering -= Step;
         RemoveGlass();
         base.OnClosed(e);
         if (Trial.Test) return;

@@ -545,7 +545,8 @@
                 </Button>
 
                 <StackPanel x:Name="MixTab" Margin="18,4,12,0" Visibility="Collapsed">
-                    <ScrollViewer MaxHeight="224" VerticalScrollBarVisibility="Hidden" Focusable="False">
+                    <StackPanel x:Name="ProfilePanel" Margin="0,0,6,6"/>
+                    <ScrollViewer x:Name="MixScroll" MaxHeight="180" VerticalScrollBarVisibility="Hidden" Focusable="False">
                         <ItemsControl x:Name="MixList" ItemTemplate="{StaticResource MixRow}" Focusable="False"/>
                     </ScrollViewer>
                     <TextBlock x:Name="NoMixText" Style="{StaticResource Status}" Text="{x:Static local:Strings.NoMix}" Visibility="Collapsed"/>

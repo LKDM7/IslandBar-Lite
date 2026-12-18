@@ -17,6 +17,7 @@ public class Settings
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), Trial.Profile, "settings.json");
 
     public Dictionary<string, AppChoice> Apps { get; set; } = [];
+    public Dictionary<string, Dictionary<string, MixLevel>> AudioProfiles { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public bool Quiet { get; set; } // ne pas déranger, posé à la main
     public bool QuietFullscreen { get; set; } = true; // ne pas déranger quand Windows signale un plein écran ; absent d'un ancien fichier : vrai
     public string Theme { get; set; } = "#83E3C0";
@@ -54,6 +55,16 @@ public class Settings
             var data = JsonSerializer.Deserialize<Settings>(json) ?? new();
             data.Apps = data.Apps?.Where(kv => kv.Value != null).ToDictionary() ?? [];
             data.Keys ??= [];
+            var profiles = data.AudioProfiles;
+            data.AudioProfiles = new(StringComparer.OrdinalIgnoreCase);
+            foreach (var (name, levels) in profiles ?? [])
+            {
+                if (string.IsNullOrWhiteSpace(name) || name.Length > 24 || levels == null) continue;
+                var clean = new Dictionary<string, MixLevel>(StringComparer.OrdinalIgnoreCase);
+                foreach (var (key, value) in levels)
+                    if (key.Length > 0 && value is { Level: >= 0 and <= 1 }) clean[key] = value;
+                if (clean.Count > 0) data.AudioProfiles[name] = clean;
+            }
             if (data.Shortcut > 254 || (data.Mods&11)==0 || data.Mods>15) (data.Mods,data.Shortcut)=(3,0);
             data.Motion = Math.Clamp(data.Motion, 0, 2);
             data.Opacity = Math.Clamp(data.Opacity, 65, 100);
