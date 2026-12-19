@@ -15,16 +15,17 @@ public partial class MainWindow
     void Apply()
     {
         if (shuttingDown) return;
+        if (titleResize) MiniTitle.Width = double.NaN; // mesurer le prochain titre à sa largeur naturelle
         NoAlerts.Visibility = VisibleIf(notes.Count == 0 && string.IsNullOrEmpty(Empty.Text));
         var quiet = Quiet;
         var badge = notes.Count > 0 && !quiet;
         Badge.Visibility = badge ? Visibility.Visible : Visibility.Collapsed;
-        BadgeText.Text = notes.Sum(n => n.Count).ToString();
+        Roll(BadgeText, notes.Sum(n => n.Count).ToString(), !expanded && badge);
         Empty.Visibility = Empty.Text != "" ? Visibility.Visible : Visibility.Collapsed; // texte seulement si l'accès est refusé
         var settingsOpen = SettingsMenu.Visibility == Visibility.Visible;
         NotesHeader.Text = settingsOpen ? Strings.Settings : quiet ? Strings.NotificationsQuiet : Strings.Notifications;
         NotesHeader.Foreground = (Brush)FindResource(quiet && !settingsOpen ? "QuietBlue" : "Dim");
-        MiniArt.Visibility = Bars.Visibility = playing ? Visibility.Visible : Visibility.Collapsed;
+        MiniCover.Visibility = Bars.Visibility = playing ? Visibility.Visible : Visibility.Collapsed;
         MiniTitle.Visibility = playing && !upright ? Visibility.Visible : Visibility.Collapsed; // debout, le titre ne tient pas
 
         var sensing = microphoneApps.Count + cameraApps.Count > 0;
@@ -83,49 +84,68 @@ public partial class MainWindow
                 width = Math.Min(Width - 10, Math.Max(48, Compact.DesiredSize.Width + 2));
             }
         }
+        if (next == Compact) compactHeight = height;
         var radius = expanded ? settings.Radius : Math.Min(width, height) / 2;
 
+        if (goal[0] != width || next != shown || !MiniTitle.IsVisible)
+        {
+            titleResize = next == Compact && shown == Compact && MiniTitle.IsVisible && !docked &&
+                          goal[1] == height && goal[0] > 96 && width > 96 && Pace > 0;
+            if (titleResize) titleWidth = MiniTitle.DesiredSize.Width - MiniTitle.Margin.Left - MiniTitle.Margin.Right;
+        }
         if (next != shown)
         {
+            ClearTransitions();
+            BeginCoverFlight(next);
             shown = next;
+            Tween(Depth, OpacityProperty, expanded ? 1 : 0, expanded ? 210 : 90);
             foreach (var layer in new FrameworkElement[] { Compact, ToastView, Expanded })
             {
                 layer.IsHitTestVisible = layer == next;
-                layer.BeginAnimation(OpacityProperty, new DoubleAnimation(layer == next ? 1 : 0, Motion(layer == next ? 165 : 75)) { EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut } });
+                if (layer == next && Pace > 0 && (expanded || flying))
+                    Reveal(layer, layer.Opacity, expanded ? 45 : 30, expanded ? 185 : 145);
+                else Tween(layer, OpacityProperty, layer == next ? 1 : 0, layer == next ? 135 : 75);
             }
         }
         wave.IsEnabled = Pace > 0 && playing && !small && next == Compact && !Fullscreen;
 
-        if (goal[0] == width && goal[1] == height && goal[2] == radius) return;
+        if (titleResize) MiniTitle.Width = Math.Max(0, titleWidth + size[0] - width);
+        if (goal[0] == width && goal[1] == height && goal[2] == radius)
+        {
+            if (!springing) EndCoverFlight();
+            return;
+        }
         (goal[0], goal[1], goal[2]) = (width, height, radius);
         if (springing) return;
         springing = true;
         lastFrame = TimeSpan.Zero;
-        RemoveGlass();
         CompositionTarget.Rendering += Step;
     }
 
     // Un seul ressort anime largeur, hauteur et rayon ; il ne tourne que pendant une transition.
     // Solution exacte du ressort à amortissement critique. Même trajectoire à 60 et 144 Hz.
-    internal static (double Position, double Speed) Spring(double x, double v, double target, double dt)
+    internal static (double Position, double Speed) Spring(double x, double v, double target, double dt, bool closing = false)
     {
-        const double rate = 29;
+        var rate = closing ? 39 : 30;
         double distance = x - target, slope = v + rate * distance, decay = Math.Exp(-rate * dt);
         return (target + (distance + slope * dt) * decay, (v - rate * slope * dt) * decay);
     }
 
+    bool titleResize;
+    double titleWidth;
     void Step(object sender, EventArgs e)
     {
         var now = ((RenderingEventArgs)e).RenderingTime;
         var dt = lastFrame == TimeSpan.Zero ? 1.0 / 120 : Math.Max(0, (now - lastFrame).TotalSeconds);
         lastFrame = now;
-        if (Pace == 0) { Array.Copy(goal, size, 3); Array.Clear(velocity); }
-        else dt /= Pace;
+        var pace = Pace;
+        if (pace == 0) { Array.Copy(goal, size, 3); Array.Clear(velocity); }
+        else dt /= pace;
         var settled = true;
         for (var i = 0; i < 3; i++)
         {
-            (size[i], velocity[i]) = Spring(size[i], velocity[i], goal[i], dt);
-            settled &= Math.Abs(goal[i] - size[i]) < .2 && Math.Abs(velocity[i]) < 2;
+            (size[i], velocity[i]) = Spring(size[i], velocity[i], goal[i], titleResize && i == 0 ? dt * .72 : dt, shown == Compact);
+            settled &= Math.Abs(goal[i] - size[i]) < .2 && Math.Abs(velocity[i]) < 6;
         }
         if (settled)
         {
@@ -136,8 +156,17 @@ public partial class MainWindow
         }
         Pill.Width = size[0];
         Pill.Height = size[1];
+        if (titleResize)
+        {
+            MiniTitle.Width = settled ? double.NaN : Math.Max(0, titleWidth + size[0] - goal[0]);
+            if (settled) titleResize = false;
+        }
         Pill.CornerRadius = new CornerRadius(size[2]);
-        Pill.Clip = new RectangleGeometry(new Rect(0, 0, size[0], size[1]), size[2], size[2]);
+        if (Pill.Clip is not RectangleGeometry clip || clip.IsFrozen) Pill.Clip = clip = new RectangleGeometry();
+        clip.Rect = new Rect(0, 0, size[0], size[1]);
+        clip.RadiusX = clip.RadiusY = size[2];
+        if (settled) EndCoverFlight();
+        else PositionCover(dt);
         PlacePill();
         if (settled) Dispatcher.BeginInvoke(Glass, DispatcherPriority.Loaded);
     }
@@ -146,12 +175,12 @@ public partial class MainWindow
     void Wave()
     {
         var seconds = Environment.TickCount64 / 1000.0;
-        for (var i = 0; i < barScales.Length; i++) barScales[i].ScaleY = BarScale(seconds, i);
+        for (var i = 0; i < barScales.Length; i++) EqualizerBar(i, BarScale(seconds, i));
     }
 
     public static double BarScale(double seconds, int bar)
     {
-        var phase = seconds / (.3 + .09 * bar) % 2; // chaque barre a sa période
-        return .35 + .65 * (phase < 1 ? phase : 2 - phase);
+        var phase = (1 - Math.Cos(Math.PI * seconds / (.3 + .09 * bar))) / 2;
+        return .35 + .65 * phase;
     }
 }

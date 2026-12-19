@@ -14,7 +14,12 @@ public partial class MainWindow
     [DllImport("user32")] static extern bool UnregisterHotKey(nint hwnd, int id);
     readonly List<Window> mirrors = [];
     readonly LinearGradientBrush surface = new() { StartPoint = new(0, 0), EndPoint = new(.85, 1) };
-    readonly SolidColorBrush edge = new();
+    readonly LinearGradientBrush edge = new() { StartPoint = new(0, 0), EndPoint = new(0, 1) };
+    readonly RadialGradientBrush halo = new()
+    {
+        Center = new(.25, .5), GradientOrigin = new(.25, .5), RadiusX = .72, RadiusY = .5,
+        GradientStops = { new(Colors.Transparent, 0), new(Colors.Transparent, 1) }
+    };
     Color? artwork;
     Button shortcut;
     Key? assigning;
@@ -127,11 +132,15 @@ public partial class MainWindow
         }
         void Toggle(string name, Func<bool> get, Action<bool> set)
         {
-            string State() => get() ? T("●  Activé", "●  On") : T("Désactivé", "Off");
-            Button b = null;
-            b = ActionRow(State(), () => { set(!get()); b.Content = State(); Changed(); });
-            b.SetResourceReference(ForegroundProperty, "Tint");
-            Line(name, b);
+            var row = new ContentControl { ContentTemplate = (DataTemplate)FindResource("SwitchRow"), Focusable = false, Margin = new Thickness(-12, 0, -12, 0) };
+            Choice State() => new(name, get(), () =>
+            {
+                set(!get());
+                row.Content = State();
+                Changed();
+            });
+            row.Content = State();
+            StudioPanel.Children.Add(row);
         }
         void Range(string name, int min, int max, int value, Action<int> set)
         {
@@ -203,8 +212,15 @@ public partial class MainWindow
         value?.Length == 7 && value[0] == '#' && uint.TryParse(value.AsSpan(1), System.Globalization.NumberStyles.HexNumber, null, out var rgb)
             ? Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb) : Color.FromRgb(131, 227, 192);
 
-    void Paint()
+    void Paint(bool transition = false)
     {
+        void Shade(GradientStop stop, Color color)
+        {
+            var before = stop.Color;
+            stop.Color = color;
+            stop.BeginAnimation(GradientStop.ColorProperty, transition && Pace > 0 && before != color
+                ? new ColorAnimation(before, color, Motion(280)) { FillBehavior = FillBehavior.Stop } : null);
+        }
         Color c = settings.AlbumTint && artwork.HasValue ? artwork.Value : ThemeColor(settings.Theme);
         byte alpha = (byte)(settings.Opacity * 2.55 + .5);
         static byte Mix(int a, int b, double x) => (byte)(a * (1 - x) + b * x);
@@ -213,12 +229,22 @@ public partial class MainWindow
         Resources["Tint"] = new SolidColorBrush(readable);
         accent.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(readable, Motion(340)));
         if (settings.Frost) alpha = (byte)Math.Max(145, alpha - 38);
-        surface.GradientStops.Clear();
-        surface.GradientStops.Add(new(Tint(settings.Frost ? .22 : .125), 0));
-        surface.GradientStops.Add(new(Tint(.038), .42));
-        surface.GradientStops.Add(new(Tint(.012), 1));
+        if (surface.GradientStops.Count == 0)
+            foreach (var offset in new[] { 0, .42, 1 }) surface.GradientStops.Add(new(Colors.Transparent, offset));
+        Shade(surface.GradientStops[0], Tint(settings.Frost ? .22 : .125));
+        Shade(surface.GradientStops[1], Tint(.038));
+        Shade(surface.GradientStops[2], Tint(.012));
         Pill.Background = surface;
-        edge.Color = Color.FromArgb(settings.Frost ? (byte)160 : (byte)85, readable.R, readable.G, readable.B);
+        var glow = settings.AlbumTint && artwork.HasValue ? (byte)52 : (byte)0;
+        Shade(halo.GradientStops[0], Color.FromArgb(glow, c.R, c.G, c.B));
+        Shade(halo.GradientStops[1], Color.FromArgb(0, c.R, c.G, c.B));
+        ArtLight.Fill = halo;
+        var rim = Color.FromArgb(settings.Frost ? (byte)160 : (byte)85, readable.R, readable.G, readable.B);
+        edge.GradientStops.Clear();
+        edge.GradientStops.Add(new(Color.FromArgb(172, 245, 251, 255), 0));
+        edge.GradientStops.Add(new(rim, .095));
+        edge.GradientStops.Add(new(Color.FromArgb((byte)(rim.A * .48), rim.R, rim.G, rim.B), .78));
+        edge.GradientStops.Add(new(rim, 1));
         Pill.BorderBrush = edge;
         Glass();
     }

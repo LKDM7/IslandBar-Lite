@@ -39,13 +39,11 @@
         </Style>
         <BooleanToVisibilityConverter x:Key="WhenTrue"/>
 
-        <Style x:Key="Tick" TargetType="Rectangle">
-            <Setter Property="Width" Value="2"/>
-            <Setter Property="Height" Value="12"/>
-            <Setter Property="RadiusX" Value="1"/>
-            <Setter Property="RadiusY" Value="1"/>
+        <Style x:Key="TrackKnob" TargetType="Ellipse">
+            <Setter Property="Width" Value="10"/>
+            <Setter Property="Height" Value="10"/>
             <Setter Property="Fill" Value="White"/>
-            <Setter Property="Canvas.Top" Value="3"/>
+            <Setter Property="Canvas.Top" Value="4"/>
         </Style>
 
         <Style x:Key="Bubble" TargetType="Border">
@@ -57,24 +55,26 @@
             <Setter Property="Canvas.Top" Value="-19"/>
         </Style>
 
-        <Style x:Key="Flat" TargetType="Button">
+        <Style x:Key="ButtonMotion" TargetType="ButtonBase">
+            <EventSetter Event="MouseEnter" Handler="ButtonFeedback"/>
+            <EventSetter Event="MouseLeave" Handler="ButtonFeedback"/>
+            <EventSetter Event="PreviewMouseLeftButtonDown" Handler="ButtonFeedback"/>
+            <EventSetter Event="PreviewMouseLeftButtonUp" Handler="ButtonFeedback"/>
+            <EventSetter Event="LostMouseCapture" Handler="ButtonFeedback"/>
+        </Style>
+
+        <Style x:Key="Flat" TargetType="Button" BasedOn="{StaticResource ButtonMotion}">
             <Setter Property="Focusable" Value="False"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="B" Background="{TemplateBinding Background}" CornerRadius="19" Padding="{TemplateBinding Padding}">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="B" Property="Background" Value="#22FFFFFF"/>
-                            </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="B" Property="Background" Value="#38FFFFFF"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
+                        <Grid>
+                            <Border Background="{TemplateBinding Background}" CornerRadius="19"/>
+                            <Border x:Name="Feedback" IsHitTestVisible="False" Background="White" Opacity="0" CornerRadius="19"/>
+                            <ContentPresenter x:Name="Face" Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Grid>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
@@ -86,17 +86,11 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="B" Background="{TemplateBinding Background}" CornerRadius="9" Padding="10,5">
-                            <ContentPresenter/>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="B" Property="Background" Value="#22FFFFFF"/>
-                            </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="B" Property="Background" Value="#38FFFFFF"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
+                        <Grid>
+                            <Border Background="{TemplateBinding Background}" CornerRadius="9"/>
+                            <Border x:Name="Feedback" IsHitTestVisible="False" Background="White" Opacity="0" CornerRadius="9"/>
+                            <ContentPresenter x:Name="Face" Margin="10,5"/>
+                        </Grid>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
@@ -115,7 +109,9 @@
         </Style>
 
         <!-- En-tête de sous-menu : Tag porte le choix en cours, IsChecked ouvre le sous-menu qui suit. -->
-        <Style x:Key="Section" TargetType="ToggleButton">
+        <Style x:Key="Section" TargetType="ToggleButton" BasedOn="{StaticResource ButtonMotion}">
+            <EventSetter Event="Checked" Handler="SectionChanged"/>
+            <EventSetter Event="Unchecked" Handler="SectionChanged"/>
             <Setter Property="Focusable" Value="False"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Foreground" Value="White"/>
@@ -124,8 +120,9 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ToggleButton">
-                        <Border x:Name="B" Background="{TemplateBinding Background}" CornerRadius="9" Padding="12,8" MinHeight="34">
-                            <DockPanel VerticalAlignment="Center">
+                        <Grid Background="{TemplateBinding Background}" MinHeight="34">
+                            <Border x:Name="Feedback" IsHitTestVisible="False" Background="White" Opacity="0" CornerRadius="9"/>
+                            <DockPanel x:Name="Face" Margin="12,8" VerticalAlignment="Center">
                                 <Path x:Name="Chevron" DockPanel.Dock="Right" Data="M6 9l6 6 6-6" Stroke="{StaticResource Dim}" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
                                       Stretch="Uniform" Width="10" Margin="8,0,0,0" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
                                     <Path.RenderTransform>
@@ -135,32 +132,10 @@
                                 <TextBlock DockPanel.Dock="Right" Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" MaxWidth="150" FontSize="11.5" Foreground="{StaticResource Dim}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="8,0,0,0"/>
                                 <ContentPresenter/>
                             </DockPanel>
-                        </Border>
+                        </Grid>
                         <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="B" Property="Background" Value="#14FFFFFF"/>
-                            </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="B" Property="Background" Value="#26FFFFFF"/>
-                            </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter TargetName="Chevron" Property="Visibility" Value="Collapsed"/>
-                            </Trigger>
-                            <Trigger Property="IsChecked" Value="True">
-                                <Trigger.EnterActions>
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="Chevron" Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)" To="180" Duration="0:0:0.18"/>
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </Trigger.EnterActions>
-                                <Trigger.ExitActions>
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="Chevron" Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)" To="0" Duration="0:0:0.18"/>
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </Trigger.ExitActions>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -215,17 +190,10 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="B" Background="Transparent" CornerRadius="9" Padding="12,8" MinHeight="34">
-                            <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"/>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="B" Property="Background" Value="#14FFFFFF"/>
-                            </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="B" Property="Background" Value="#26FFFFFF"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
+                        <Grid Background="Transparent" MinHeight="34">
+                            <Border x:Name="Feedback" IsHitTestVisible="False" Background="White" Opacity="0" CornerRadius="9"/>
+                            <ContentPresenter x:Name="Face" Margin="12,8" VerticalAlignment="Center" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"/>
+                        </Grid>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
@@ -266,7 +234,7 @@
         <DataTemplate x:Key="SwitchRow">
             <Button Style="{StaticResource Setting}" Click="ChoiceClick" AutomationProperties.Name="{Binding Name}" AutomationProperties.ItemStatus="{Binding State}">
                 <DockPanel>
-                    <Border x:Name="Track" DockPanel.Dock="Right" Width="30" Height="18" CornerRadius="9" Background="#40FFFFFF" VerticalAlignment="Center" Margin="14,0,0,0">
+                    <Border x:Name="Track" DockPanel.Dock="Right" Tag="{Binding On, NotifyOnTargetUpdated=True}" TargetUpdated="SwitchChanged" Loaded="SwitchChanged" Width="30" Height="18" CornerRadius="9" Background="#40FFFFFF" VerticalAlignment="Center" Margin="14,0,0,0">
                         <Ellipse x:Name="Knob" Width="14" Height="14" Fill="White" HorizontalAlignment="Left" Margin="2,0"/>
                     </Border>
                     <StackPanel VerticalAlignment="Center">
@@ -276,10 +244,6 @@
                 </DockPanel>
             </Button>
             <DataTemplate.Triggers>
-                <DataTrigger Binding="{Binding On}" Value="True">
-                    <Setter TargetName="Track" Property="Background" Value="{StaticResource SwitchOn}"/>
-                    <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right"/>
-                </DataTrigger>
                 <DataTrigger Binding="{Binding Hint}" Value="{x:Null}">
                     <Setter TargetName="Hint" Property="Visibility" Value="Collapsed"/>
                 </DataTrigger>
@@ -327,7 +291,7 @@
                 </Grid>
                 <StackPanel Grid.Column="1" Margin="11,0,8,0" VerticalAlignment="Center">
                     <TextBlock Text="{Binding Name}" FontSize="12.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                    <Grid Height="16" Background="Transparent" Cursor="Hand" MouseLeftButtonDown="MixDown" MouseMove="MixDrag" MouseLeftButtonUp="MixUp">
+                    <Grid Height="16" Background="Transparent" Cursor="Hand" MouseEnter="MixerHover" MouseLeave="MixerHover" MouseLeftButtonDown="MixDown" MouseMove="MixDrag" MouseLeftButtonUp="MixUp">
                         <ProgressBar Maximum="1" Value="{Binding Level, Mode=OneWay}" IsHitTestVisible="False" VerticalAlignment="Center">
                             <ProgressBar.Style>
                                 <Style TargetType="ProgressBar" BasedOn="{StaticResource Gauge}">
@@ -381,6 +345,8 @@
         </DataTemplate>
     </Window.Resources>
 
+    <Grid>
+    <Canvas x:Name="Depth" IsHitTestVisible="False" Opacity="0"/>
     <Border x:Name="Pill" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,6,0,0"
             Width="96" Height="28" CornerRadius="14" Background="Black" Opacity="0"
             BorderBrush="#26FFFFFF" BorderThickness="0.5" MouseLeftButtonUp="PillClick" MouseRightButtonUp="PillRightClick"
@@ -389,7 +355,10 @@
         <Grid>
             <!-- Barre minimale -->
             <StackPanel x:Name="Compact" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="6,0,11,0">
-                <Rectangle x:Name="MiniArt" Width="22" Height="22" RadiusX="6" RadiusY="6" Cursor="Hand" MouseLeftButtonUp="ArtClick"/>
+                <Grid x:Name="MiniCover">
+                    <Rectangle x:Name="MiniArt" Width="22" Height="22" RadiusX="6" RadiusY="6" Cursor="Hand" MouseLeftButtonUp="ArtClick"/>
+                    <Rectangle x:Name="OldMiniArt" RadiusX="6" RadiusY="6" Opacity="0" IsHitTestVisible="False"/>
+                </Grid>
                 <TextBlock x:Name="MiniTitle" MaxWidth="180" FontSize="12.5" FontWeight="Medium" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="8,0,11,0"/>
                 <StackPanel x:Name="Bars" Orientation="Horizontal" VerticalAlignment="Center">
                     <Rectangle Style="{StaticResource Bar}"/>
@@ -425,7 +394,11 @@
                         <ColumnDefinition/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
-                        <Rectangle x:Name="BigArt" Width="70" Height="70" RadiusX="16" RadiusY="16" MouseLeftButtonUp="ArtClick"/>
+                        <Canvas IsHitTestVisible="False">
+                            <Rectangle x:Name="ArtLight" Canvas.Left="-18" Canvas.Top="-12" Width="222" Height="96"/>
+                        </Canvas>
+                        <Rectangle x:Name="BigArt" MouseEnter="CoverHover" MouseLeave="CoverHover" RenderTransformOrigin=".5,.5" Width="70" Height="70" RadiusX="16" RadiusY="16" MouseLeftButtonUp="ArtClick"/>
+                        <Rectangle x:Name="OldBigArt" RadiusX="16" RadiusY="16" Opacity="0" IsHitTestVisible="False"/>
                         <Path x:Name="ArtPlaceholder" Width="29" Height="29" Stretch="Uniform" Fill="{DynamicResource Tint}" IsHitTestVisible="False" VerticalAlignment="Center" HorizontalAlignment="Center" Data="M9 4L21 2V16A4 3.5 0 1 1 19 13V7L11 8.5V18A4 3.5 0 1 1 9 15Z"/>
                     <StackPanel Grid.Column="1" Margin="13,0,8,0" VerticalAlignment="Center">
                         <TextBlock x:Name="TrackTitle" HorizontalAlignment="Left" Text="{x:Static local:Strings.NothingPlaying}" FontSize="17" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
@@ -436,7 +409,7 @@
                             <Path Fill="White" Data="M6 5.5h2.4v13H6zM20 5.5v13l-10-6.5z" Stretch="Uniform" Width="17"/>
                         </Button>
                         <Button Style="{StaticResource Icon}" Click="PlayPause" ToolTip="{x:Static local:Strings.PlayPause}">
-                            <Path x:Name="PlayIcon" Fill="White" Data="M7 4.5v15l12.5-7.5z" Stretch="Uniform" Width="17" Height="19"/>
+                            <Path x:Name="PlayIcon" Fill="White" Stretch="None" Width="17" Height="19"/>
                         </Button>
                         <Button Style="{StaticResource Icon}" Click="Next" ToolTip="{x:Static local:Strings.Next}">
                             <Path Fill="White" Data="M4 5.5v13l10-6.5zM15.6 5.5H18v13h-2.4z" Stretch="Uniform" Width="17"/>
@@ -451,9 +424,10 @@
                         <ColumnDefinition Width="38"/>
                     </Grid.ColumnDefinitions>
                     <TextBlock x:Name="TimeNow" FontSize="11" Foreground="{StaticResource Dim}" VerticalAlignment="Center"/>
-                    <Grid x:Name="ProgressTrack" Grid.Column="1" Height="18" Background="Transparent"
+                    <Grid x:Name="ProgressTrack" Grid.Column="1" Height="18" MouseEnter="TrackHover" MouseLeave="TrackHover" Background="Transparent"
                           MouseLeftButtonDown="SeekDown" MouseMove="SeekDrag" MouseLeftButtonUp="SeekUp">
-                        <Grid VerticalAlignment="Center" Height="4">
+                        <Grid VerticalAlignment="Center" Height="4" RenderTransformOrigin=".5,.5">
+                            <Grid.RenderTransform><ScaleTransform/></Grid.RenderTransform>
                             <Rectangle Fill="#33FFFFFF" RadiusX="2" RadiusY="2"/>
                             <Rectangle x:Name="ProgressFill" RadiusX="2" RadiusY="2" RenderTransformOrigin="0,0.5">
                                 <Rectangle.RenderTransform>
@@ -461,8 +435,8 @@
                                 </Rectangle.RenderTransform>
                             </Rectangle>
                         </Grid>
-                        <Canvas x:Name="ProgressPreview" IsHitTestVisible="False" Visibility="{Binding IsMouseOver, ElementName=ProgressTrack, Converter={StaticResource WhenTrue}}">
-                            <Rectangle Style="{StaticResource Tick}"/>
+                        <Canvas x:Name="ProgressPreview" IsHitTestVisible="False" Opacity="0">
+                            <Ellipse Style="{StaticResource TrackKnob}"/>
                             <Border Style="{StaticResource Bubble}">
                                 <TextBlock FontSize="11"/>
                             </Border>
@@ -479,9 +453,10 @@
                     </Grid.ColumnDefinitions>
                     <Path Fill="{StaticResource Dim}" Data="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z"
                           Stretch="Uniform" Width="15" HorizontalAlignment="Left" VerticalAlignment="Center"/>
-                    <Grid x:Name="VolumeTrack" Grid.Column="1" Height="18" Background="Transparent" Cursor="Hand"
+                    <Grid x:Name="VolumeTrack" Grid.Column="1" Height="18" MouseEnter="TrackHover" MouseLeave="TrackHover" Background="Transparent" Cursor="Hand"
                           MouseLeftButtonDown="VolumeDown" MouseMove="VolumeDrag" MouseLeftButtonUp="VolumeUp">
-                        <Grid VerticalAlignment="Center" Height="6">
+                        <Grid VerticalAlignment="Center" Height="6" RenderTransformOrigin=".5,.5">
+                            <Grid.RenderTransform><ScaleTransform/></Grid.RenderTransform>
                             <Rectangle Fill="#33FFFFFF" RadiusX="3" RadiusY="3"/>
                             <Rectangle Fill="White" RadiusX="3" RadiusY="3" RenderTransformOrigin="0,0.5">
                                 <Rectangle.RenderTransform>
@@ -489,8 +464,8 @@
                                 </Rectangle.RenderTransform>
                             </Rectangle>
                         </Grid>
-                        <Canvas x:Name="VolumePreview" IsHitTestVisible="False" Visibility="{Binding IsMouseOver, ElementName=VolumeTrack, Converter={StaticResource WhenTrue}}">
-                            <Rectangle Style="{StaticResource Tick}"/>
+                        <Canvas x:Name="VolumePreview" IsHitTestVisible="False" Opacity="0">
+                            <Ellipse Style="{StaticResource TrackKnob}"/>
                             <Border Style="{StaticResource Bubble}">
                                 <TextBlock FontSize="11"/>
                             </Border>
@@ -571,19 +546,19 @@
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
                             <ToggleButton x:Name="StudioHeader" Style="{StaticResource Section}" Content="{x:Static local:Strings.Studio}" Click="SectionClick"/>
-                            <StackPanel x:Name="StudioPanel" Margin="14,4,14,12" Visibility="{Binding IsChecked, ElementName=StudioHeader, Converter={StaticResource WhenTrue}}"/>
+                            <StackPanel x:Name="StudioPanel" Margin="14,4,14,12" Visibility="Collapsed" ClipToBounds="True"/>
                         </StackPanel>
                     </Border>
                     <TextBlock Style="{StaticResource Group}" Text="{x:Static local:Strings.GroupNotifications}"/>
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
                             <ToggleButton x:Name="QuietHeader" Style="{StaticResource Section}" Content="{x:Static local:Strings.DoNotDisturb}" Click="SectionClick"/>
-                            <Border Style="{StaticResource Inset}" Visibility="{Binding IsChecked, ElementName=QuietHeader, Converter={StaticResource WhenTrue}}">
+                            <Border Style="{StaticResource Inset}" Visibility="Collapsed" ClipToBounds="True">
                                 <ItemsControl x:Name="QuietList" ItemTemplate="{StaticResource ChoiceRow}" Focusable="False"/>
                             </Border>
                             <Rectangle Style="{StaticResource Rule}"/>
                             <ToggleButton x:Name="AppsHeader" Style="{StaticResource Section}" Click="SectionClick"/>
-                            <Border Style="{StaticResource Inset}" Visibility="{Binding IsChecked, ElementName=AppsHeader, Converter={StaticResource WhenTrue}}">
+                            <Border Style="{StaticResource Inset}" Visibility="Collapsed" ClipToBounds="True">
                                 <ScrollViewer MaxHeight="140" VerticalScrollBarVisibility="Hidden" Focusable="False">
                                     <ItemsControl x:Name="AppList" ItemTemplate="{StaticResource ChoiceRow}" Focusable="False"/>
                                 </ScrollViewer>
@@ -597,7 +572,7 @@
                             <!-- Un seul écran : la ligne disparaît avec son filet -->
                             <StackPanel x:Name="ScreenChoice" Visibility="Collapsed">
                                 <ToggleButton x:Name="ScreenHeader" Style="{StaticResource Section}" Content="{x:Static local:Strings.ScreenLabel}" Click="SectionClick"/>
-                                <Border Style="{StaticResource Inset}" Visibility="{Binding IsChecked, ElementName=ScreenHeader, Converter={StaticResource WhenTrue}}">
+                                <Border Style="{StaticResource Inset}" Visibility="Collapsed" ClipToBounds="True">
                                     <ItemsControl x:Name="ScreenList" ItemTemplate="{StaticResource ChoiceRow}" Focusable="False"/>
                                 </Border>
                                 <Rectangle Style="{StaticResource Rule}"/>
@@ -626,12 +601,16 @@
 
                     <TextBlock x:Name="NoAlerts" Foreground="{StaticResource Dim}" FontSize="12" Margin="18,6,18,10" Visibility="Collapsed"/>
                     <TextBlock x:Name="Empty" Visibility="Collapsed" FontSize="13" Foreground="{StaticResource Faint}" Margin="18,6,18,8" TextWrapping="Wrap"/>
-                    <ScrollViewer MaxHeight="184" VerticalScrollBarVisibility="Hidden" Margin="18,0" Focusable="False">
+                    <ScrollViewer x:Name="NoteScroll" MaxHeight="184" VerticalScrollBarVisibility="Hidden" Margin="18,0" Focusable="False">
                         <ItemsControl x:Name="NoteList" ItemTemplate="{StaticResource NoteRow}" Cursor="Hand" MouseLeftButtonUp="NoteClick" Focusable="False"/>
                     </ScrollViewer>
                 </StackPanel>
                 <Border Height="10"/> <!-- marge du bas, laissée par l'aide des raccourcis retirée -->
             </StackPanel>
+            <Canvas x:Name="MotionLayer" IsHitTestVisible="False">
+                <Rectangle x:Name="FlyingArt" Visibility="Collapsed"/>
+            </Canvas>
         </Grid>
     </Border>
+    </Grid>
 </Window>

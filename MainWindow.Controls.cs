@@ -30,12 +30,12 @@ public partial class MainWindow
     // Au survol, un repère et une bulle montrent où mènerait le clic.
     static void Preview(Canvas overlay, double fraction, string text)
     {
-        var (tick, bubble) = ((FrameworkElement)overlay.Children[0], (Border)overlay.Children[1]);
+        var (knob, bubble) = ((FrameworkElement)overlay.Children[0], (Border)overlay.Children[1]);
         var x = fraction * ((FrameworkElement)overlay.Parent).ActualWidth;
         ((TextBlock)bubble.Child).Text = text;
         bubble.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         Canvas.SetLeft(bubble, x - bubble.DesiredSize.Width / 2);
-        Canvas.SetLeft(tick, x - tick.Width / 2);
+        Canvas.SetLeft(knob, x - knob.Width / 2);
     }
 
     void SeekFromMouse(MouseEventArgs e)
@@ -47,6 +47,7 @@ public partial class MainWindow
 
     void SeekDown(object sender, MouseButtonEventArgs e)
     {
+        StopProgress();
         ProgressTrack.CaptureMouse();
         SeekFromMouse(e);
     }

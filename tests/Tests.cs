@@ -159,9 +159,23 @@ static class Tests
             return x;
         }
         var a = At(60);
+        if (MainWindow.Attraction(0) != 0 || MainWindow.Attraction(60) != 0 ||
+            MainWindow.Attraction(20) is <= 0 or >= 20 || MainWindow.Attraction(-20) != -MainWindow.Attraction(20)) return false;
+        if (Math.Abs(MainWindow.BarScale(.3 - .01, 0) - MainWindow.BarScale(.3 + .01, 0)) > 1e-9 ||
+            MainWindow.BarScale(.29, 0) < .99) return false;
         if (a is < 395 or > 420 || Math.Abs(a - At(144)) > 1e-8) return false;
         var (p, speed) = MainWindow.Spring(a, 200, 28, .02);
         if (p >= a || speed >= 0 || p < 28) return false;
+        var close = MainWindow.Spring(420, 0, 96, .12, closing: true);
+        var open = MainWindow.Spring(96, 0, 420, .12);
+        if (close.Position < 96 || close.Position - 96 >= 420 - open.Position) return false;
+        var start = TimeSpan.FromSeconds(10);
+        var end = TimeSpan.FromSeconds(20);
+        var elapsed = TimeSpan.FromSeconds(2);
+        if (MainWindow.PlaybackPosition(start, elapsed, end, 1.5) != TimeSpan.FromSeconds(13) ||
+            MainWindow.PlaybackPosition(start, elapsed, end, 0) != start ||
+            MainWindow.PlaybackPosition(start, -elapsed, end, 1) != start ||
+            MainWindow.PlaybackPosition(start, end, end, 1) != end) return false;
         var row = new MixRow("Radio", null, true, []) { ProcessKey = "radio" };
         row.Show(.25, true);
         var saved = new Settings();

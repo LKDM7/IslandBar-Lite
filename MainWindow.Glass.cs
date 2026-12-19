@@ -1,6 +1,8 @@
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
+using System.Windows.Controls;
+using System.Windows.Media;
 
 namespace IslandBar;
 
@@ -20,6 +22,44 @@ public partial class MainWindow
     nint glass;
     bool noBlur, shuttingDown;
 
+    // Des contours de moins en moins opaques, sans flouter le texte et les icônes du panneau.
+    void InitDepth()
+    {
+        foreach (byte alpha in new byte[] { 52, 40, 31, 24, 18, 13, 9, 6, 4, 2 })
+            Depth.Children.Add(new Border
+            {
+                BorderThickness = new Thickness(1.3),
+                BorderBrush = new SolidColorBrush(Color.FromArgb(alpha, 0, 0, 0))
+            });
+        Pill.SizeChanged += (_, _) =>
+        {
+            if (expanded || Depth.Opacity > 0) PositionDepth();
+            if (settings.Frost) Glass();
+        };
+    }
+
+    void PositionDepth()
+    {
+        var at = Pill.TranslatePoint(new Point(), Depth);
+        for (int i = 0; i < Depth.Children.Count; i++)
+        {
+            var ring = (Border)Depth.Children[i];
+            var extent = i + 1;
+            Canvas.SetLeft(ring, at.X - extent);
+            Canvas.SetTop(ring, at.Y - extent * .52);
+            ring.Width = Pill.ActualWidth + extent * 2;
+            ring.Height = Pill.ActualHeight + extent * 2;
+            ring.CornerRadius = new CornerRadius(Pill.CornerRadius.TopLeft + extent);
+        }
+    }
+
+    bool OutsidePill(nint coordinates)
+    {
+        if (Depth.Opacity == 0 || !IsLoaded || Pill.IsMouseCaptured) return false;
+        var point = Pill.PointFromScreen(new Point((short)coordinates, (short)(coordinates >> 16)));
+        return !(Pill.Clip?.FillContains(point) ?? new Rect(Pill.RenderSize).Contains(point));
+    }
+
     void RemoveGlass()
     {
         if (glass != 0) DestroyWindow(glass);
@@ -28,7 +68,7 @@ public partial class MainWindow
 
     void Glass()
     {
-        if (shuttingDown || !settings.Frost || hidden || springing || !IsLoaded || noBlur || !IsVisible || Pill.ActualWidth < 1)
+        if (shuttingDown || !settings.Frost || hidden || !IsLoaded || noBlur || !IsVisible || Pill.ActualWidth < 1)
         { RemoveGlass(); return; }
         if (glass == 0)
         {
@@ -48,7 +88,7 @@ public partial class MainWindow
         }
         var where = Pill.PointToScreen(new Point());
         var scale = System.Windows.Media.VisualTreeHelper.GetDpi(this);
-        int w = (int)Math.Round(Pill.Width * scale.DpiScaleX), h = (int)Math.Round(Pill.Height * scale.DpiScaleY);
+        int w = (int)Math.Round(Pill.ActualWidth * scale.DpiScaleX), h = (int)Math.Round(Pill.ActualHeight * scale.DpiScaleY);
         int r = (int)Math.Round(size[2] * 2 * scale.DpiScaleX);
         var region = CreateRoundRectRgn(0, 0, w + 1, h + 1, r, r);
         if (region == 0 || SetWindowRgn(glass, region, true) == 0)

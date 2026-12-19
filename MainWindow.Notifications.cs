@@ -98,9 +98,9 @@ public partial class MainWindow
     }
 
     // Effacée ou lue dans l'île : elle quitte aussi le centre de notifications, sinon le prochain lancement la relit et la remet.
-    void Dismiss(Note note)
+    void Dismiss(Note note, bool all = false)
     {
-        notes.Remove(note);
+        RemoveVisibleNote(note, all);
         if (listener == null) return;
         foreach (var id in note.Ids)
         {

@@ -72,8 +72,6 @@ public partial class MainWindow : Window
     const double ToastSeconds = 5, MaxNotes = 30, VolumeStep = .05, BarFps = 15;
     const double HoldMs = 250, BarEdge = 20, HomeSnap = 60; // BarEdge : du bord de la fenêtre au milieu de la barre
 
-    static readonly Geometry PlayGeometry = Geometry.Parse("M7 4.5v15l12.5-7.5z");
-    static readonly Geometry PauseGeometry = Geometry.Parse("M6 4.5h4.5v15H6zM13.5 4.5H18v15h-4.5z");
     static readonly Brush NoArt = new SolidColorBrush(Color.FromRgb(0x2A, 0x2A, 0x2E));
     static readonly Brush GearOpen = new SolidColorBrush(Color.FromArgb(0x2E, 0xFF, 0xFF, 0xFF)); // engrenage des réglages ouverts, comme un onglet choisi
     static readonly string LogPath = Path.Combine(AppContext.BaseDirectory, "IslandBar.log");
@@ -125,8 +123,20 @@ public partial class MainWindow : Window
             e.Handled = true; // fermée, l'île laisserait les bannières coupées et les notifications invisibles
         };
         InitializeComponent();
+        // Une ligne du lecteur ou un menu peut finir sa mise en page après la mesure d'Apply.
+        Expanded.SizeChanged += (_, e) =>
+        {
+            if (expanded && e.HeightChanged && Math.Abs(e.NewSize.Height - goal[1]) > .5) Apply();
+        };
         // Posé à la main : un pinceau placé dans les ressources est gelé par WPF, et celui-ci s'anime.
+        ShowPlayIcon(false);
+        InitDepth();
         ProgressFill.Fill = accent;
+        ProgressTrack.IsVisibleChanged += (_, _) =>
+        {
+            if (ProgressTrack.IsVisible) ShowProgress();
+            else StopProgress();
+        };
         foreach (System.Windows.Shapes.Shape bar in Bars.Children) bar.Fill = accent;
         barScales = Bars.Children.Cast<UIElement>().Select(bar => (ScaleTransform)(bar.RenderTransform = new ScaleTransform(1, .35))).ToArray();
         wave = new DispatcherTimer(TimeSpan.FromSeconds(1.0 / BarFps), DispatcherPriority.Render, (_, _) => Wave(), Dispatcher) { IsEnabled = false };
@@ -183,6 +193,7 @@ public partial class MainWindow : Window
         Pill.VerticalAlignment = up ? VerticalAlignment.Bottom : VerticalAlignment.Top;
         if (docked) PlacePill();
         else Pill.Margin = new Thickness(0, up ? 0 : 6, 0, up ? 6 : 0);
+        if (expanded) Dispatcher.BeginInvoke(PositionDepth, DispatcherPriority.Loaded);
         RefreshMirrors();
         if (IsLoaded) Apply(); // couchée ou debout : la barre minimale change de forme
     }
@@ -255,6 +266,11 @@ public partial class MainWindow : Window
 
     nint WndProc(nint hwnd, int msg, nint wParam, nint lParam, ref bool handled)
     {
+        if (msg == 0x0084 && OutsidePill(lParam)) // WM_NCHITTEST : l'ombre laisse passer la souris
+        {
+            handled = true;
+            return -1;
+        }
         if (msg != WM_HOTKEY) return 0;
         if (expanded) Collapse(restoreFocus: true); else Expand();
         handled = true;
@@ -282,6 +298,7 @@ public partial class MainWindow : Window
     {
         if (!expanded) return;
         expanded = false;
+        StopProgress();
         SetNoActivate(true);
         if (restoreFocus) Player.Front(previousWindow);
         Unfold(null);
@@ -357,6 +374,8 @@ public partial class MainWindow : Window
     {
         hold.Stop();
         if (Mouse.LeftButton != MouseButtonState.Pressed || !Pill.CaptureMouse()) return;
+        FinishSnap();
+        dragScreens = Monitors.All();
         dragged = false;
         Pill.Cursor = Cursors.SizeAll;
     }
@@ -367,7 +386,7 @@ public partial class MainWindow : Window
         var offset = e.GetPosition(this) - grip;
         if (!dragged && offset.Length < SystemParameters.MinimumHorizontalDragDistance) return; // la main qui tremble ne déplace rien
         dragged = true;
-        Left += offset.X;
+        Left += offset.X + MagneticPull(offset);
         Top += offset.Y;
     }
 
@@ -375,6 +394,7 @@ public partial class MainWindow : Window
     {
         if (e.OriginalSource != Pill) return; // un curseur ou un bouton qui rend la souris remonte aussi jusqu'ici
         Pill.Cursor = null;
+        dragScreens = null;
         if (!dragged) return;
         var monitors = Monitors.All();
         var scale = Scale(monitors);
@@ -388,8 +408,10 @@ public partial class MainWindow : Window
         settings.Screen = screen.Device;
         settings.Side = Monitors.SideOf(screen, from, to, SideSnap, scale);
         settings.Bar = settings.Side == Side.None && (bar - new Point(home.Left + Width / 2, home.Top + BarEdge)).Length < HomeSnap ? null : bar;
+        var before = Pill.PointToScreen(new Point(Pill.ActualWidth / 2, Pill.ActualHeight / 2));
         SaveSettings();
         Center();
+        SnapToEdge(before);
     }
 
     void OnKey(object sender, KeyEventArgs e)
@@ -445,6 +467,7 @@ public partial class MainWindow : Window
     {
         var open = menu?.Visibility == Visibility.Visible ? null : menu;
         var settingsOpen = open == SettingsMenu;
+        if (settingsOpen) ClearTransitions();
         OutputMenu.Visibility = open == OutputMenu ? Visibility.Visible : Visibility.Collapsed;
         SettingsMenu.Visibility = settingsOpen ? Visibility.Visible : Visibility.Collapsed;
         recording=false;
@@ -727,7 +750,7 @@ public partial class MainWindow : Window
 
     void ClearNotes(object sender, RoutedEventArgs e)
     {
-        foreach (var note in notes.ToList()) Dismiss(note);
+        foreach (var note in notes.ToList()) Dismiss(note, all: true);
         Apply();
     }
 

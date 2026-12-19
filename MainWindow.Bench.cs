@@ -56,7 +56,7 @@ public partial class MainWindow
             }
             timer.Stop();
             playing = false;
-            PlayIcon.Data = PlayGeometry;
+            ShowPlayIcon(false);
             TrackTitle.Text = Strings.NothingPlaying;
             TrackArtist.Text = "";
             MiniArt.Fill = BigArt.Fill = NoArt;

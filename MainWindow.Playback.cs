@@ -26,6 +26,7 @@ public partial class MainWindow
     int musicMoved = 1, playersMoved = 1, titleMoved, timeMoved, pollQueued, musicAge, artTries;
     GlobalSystemMediaTransportControlsSessionTimelineProperties time; // position lue en dernier, voir ShowProgress
     bool seekable;
+    double playbackRate = 1, runningRate;
 
     // now : le relevé part tout de suite, sans attendre le prochain passage.
     void MusicMoved(bool now = true)
@@ -114,7 +115,8 @@ public partial class MainWindow
         playing = session != null && IsPlaying(session);
         if (playing != wasPlaying) ForgetVolumes(); // un flux de son s'ouvre ou se ferme avec la lecture, voir RefreshVolume
         BigArt.Cursor = session != null ? Cursors.Hand : null;
-        PlayIcon.Data = playing ? PauseGeometry : PlayGeometry;
+        ShowPlayIcon(playing);
+        if (before != session?.SourceAppUserModelId) SizeCover();
 
         if (session == null)
         {
@@ -131,7 +133,9 @@ public partial class MainWindow
         // Relire le titre coûte 0,4 ms : seulement s'il a pu changer. Le lecteur l'a signalé, c'est un autre lecteur, une
         // autre durée (le morceau suivant), la pochette manque encore, ou en secours tous les TrackCheckEvery relevés.
         time = session.GetTimelineProperties();
-        seekable = session.GetPlaybackInfo().Controls.IsPlaybackPositionEnabled;
+        var playback = session.GetPlaybackInfo();
+        seekable = playback.Controls.IsPlaybackPositionEnabled;
+        playbackRate = playback.PlaybackRate is double rate and > 0 and <= 16 ? rate : 1;
         var retitled = Interlocked.Exchange(ref titleMoved, 0) == 1;
         var shape = (session.SourceAppUserModelId, time.StartTime, time.EndTime);
         if (track == null || retitled || shape != trackShape || BigArt.Fill == NoArt || ++trackAge >= TrackCheckEvery)
@@ -154,13 +158,14 @@ public partial class MainWindow
                 ForgetVolumes();
             }
             trackKey = key;
-            TrackTitle.Text = MiniTitle.Text = track.Title;
-            TrackArtist.Text = track.Artist;
+            Roll(TrackTitle, track.Title, expanded, title: true);
+            Roll(TrackArtist, track.Artist, expanded, title: true);
+            Roll(MiniTitle, track.Title, !expanded, title: true);
+            if (next && !expanded && playing) Apply(); // ne pas attendre le chargement de la pochette
             var art = await LoadArt(track);
             if (session == null) return;
-            if (next || art != NoArt) MiniArt.Fill = BigArt.Fill = art; // même morceau : une pochette illisible ne chasse pas celle affichée
+            if (next || art != NoArt) ChangeArt(art, next);
             if (BigArt.Fill == NoArt) artTries++;
-            SetAccent(BigArt.Fill);
         }
     }
 
@@ -174,11 +179,39 @@ public partial class MainWindow
         ProgressTrack.IsHitTestVisible = seekable;
         ProgressTrack.Cursor = seekable ? Cursors.Hand : null;
         if (ProgressTrack.IsMouseCaptured) return; // le curseur tenu à la souris ne doit pas revenir en arrière
-        var position = time.Position + (playing ? DateTimeOffset.Now - time.LastUpdatedTime : TimeSpan.Zero);
-        if (position > time.EndTime) position = time.EndTime;
-        ProgressScale.ScaleX = position / time.EndTime;
-        TimeNow.Text = Clock(position);
+        var rate = playing ? playbackRate : 0;
+        var position = PlaybackPosition(time.Position, DateTimeOffset.Now - time.LastUpdatedTime, duration, rate);
+        RunProgress(position, rate);
+        Roll(TimeNow, Clock(position), expanded && playing);
         TimeEnd.Text = Clock(time.EndTime);
+    }
+
+    internal static TimeSpan PlaybackPosition(TimeSpan position, TimeSpan elapsed, TimeSpan end, double rate) =>
+        TimeSpan.FromSeconds(Math.Clamp(position.TotalSeconds + Math.Max(0, elapsed.TotalSeconds) * rate, 0, end.TotalSeconds));
+
+    // WPF anime la jauge entre les relevés. La vitesse d'animation du Studio ne change jamais celle du morceau.
+    void RunProgress(TimeSpan position, double rate)
+    {
+        var fraction = position / duration;
+        if (rate == 0 || Pace == 0 || !expanded || !ProgressTrack.IsVisible || position >= duration)
+        {
+            StopProgress();
+            ProgressScale.ScaleX = fraction;
+            return;
+        }
+        if (runningRate == rate && Math.Abs(ProgressScale.ScaleX - fraction) * duration.TotalSeconds < .12) return;
+        runningRate = rate;
+        ProgressScale.BeginAnimation(ScaleTransform.ScaleXProperty,
+            new DoubleAnimation(fraction, 1, (duration - position) / rate));
+    }
+
+    void StopProgress()
+    {
+        if (runningRate == 0) return;
+        runningRate = 0;
+        var position = ProgressScale.ScaleX;
+        ProgressScale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+        ProgressScale.ScaleX = position;
     }
 
     void SetAccent(Brush art)
@@ -187,7 +220,7 @@ public partial class MainWindow
         Color? next = art == NoArt ? null : color;
         if (artwork == next) return;
         artwork = next;
-        Paint();
+        Paint(transition: true);
     }
 
     static byte[] Pixels(BitmapSource image)
