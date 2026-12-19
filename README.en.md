@@ -8,6 +8,10 @@ A minimal Dynamic Island style bar for Windows 11. It stays invisible until ther
 
 **[⬇ Download IslandBar-Lite-Setup.exe](https://github.com/LKDM7/IslandBar-Lite/releases/latest/download/IslandBar-Lite-Setup.exe)**
 
+## 1.9.0 · Player and compact bar
+
+Click an empty area at the top of the panel to collapse it. The bar animates changes to titles and cover art. Progress follows playback speed, and notifications and settings have smoother transitions.
+
 ## 1.8.0 · Mixer profiles and motion
 
 In **Mixer**, set app volumes and mute switches, then click **+ Profile**. Type a name and press Enter. Click the saved name to apply the settings to currently available apps, matched by process name. Click again after opening another app. Master volume and output device stay unchanged. Save under the same name and confirm to update a profile. Click **×** twice to delete it.
