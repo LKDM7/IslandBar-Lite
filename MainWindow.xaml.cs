@@ -111,7 +111,7 @@ public partial class MainWindow : Window
     nint previousWindow;
     Point grip;
     object grabbed;
-    bool dragged;
+    bool dragged, headerPressed;
     TimeSpan lastFrame;
     (long, DateTime) notificationStamp;
     List<string> microphoneApps = [], cameraApps = [];
@@ -319,7 +319,11 @@ public partial class MainWindow : Window
                 return;
             }
         }
-        if (expanded) return;
+        if (expanded)
+        {
+            if (headerPressed && OnHeaderBackground(e)) Collapse(restoreFocus: true);
+            return;
+        }
         if (toast == null)
         {
             Expand();
@@ -330,10 +334,18 @@ public partial class MainWindow : Window
         Apply();
     }
 
+    // Dans les réglages, la rangée de l'engrenage remplace le lecteur en haut du panneau.
+    bool OnHeaderBackground(MouseButtonEventArgs e)
+    {
+        FrameworkElement header = LiteMusic.IsVisible ? BigArt : GearButton;
+        return e.OriginalSource == Pill && e.GetPosition(header).Y < header.ActualHeight;
+    }
+
     // --- Déplacement : clic maintenu sur la barre, ou sur le fond du panneau ---
 
     void PillPress(object sender, MouseButtonEventArgs e)
     {
+        headerPressed = expanded && OnHeaderBackground(e);
         if (expanded && e.OriginalSource != Pill) return; // les boutons et les curseurs gardent leur clic
         grip = e.GetPosition(this);
         grabbed = e.OriginalSource;

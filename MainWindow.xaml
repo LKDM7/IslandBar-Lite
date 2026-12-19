@@ -428,8 +428,8 @@
                         <Rectangle x:Name="BigArt" Width="70" Height="70" RadiusX="16" RadiusY="16" MouseLeftButtonUp="ArtClick"/>
                         <Path x:Name="ArtPlaceholder" Width="29" Height="29" Stretch="Uniform" Fill="{DynamicResource Tint}" IsHitTestVisible="False" VerticalAlignment="Center" HorizontalAlignment="Center" Data="M9 4L21 2V16A4 3.5 0 1 1 19 13V7L11 8.5V18A4 3.5 0 1 1 9 15Z"/>
                     <StackPanel Grid.Column="1" Margin="13,0,8,0" VerticalAlignment="Center">
-                        <TextBlock x:Name="TrackTitle" Text="{x:Static local:Strings.NothingPlaying}" FontSize="17" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                        <TextBlock x:Name="TrackArtist" FontSize="13" Foreground="{StaticResource Dim}" TextTrimming="CharacterEllipsis" Margin="0,1,0,0"/>
+                        <TextBlock x:Name="TrackTitle" HorizontalAlignment="Left" Text="{x:Static local:Strings.NothingPlaying}" FontSize="17" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock x:Name="TrackArtist" HorizontalAlignment="Left" FontSize="13" Foreground="{StaticResource Dim}" TextTrimming="CharacterEllipsis" Margin="0,1,0,0"/>
                     </StackPanel>
                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                         <Button Style="{StaticResource Icon}" Click="Prev" ToolTip="{x:Static local:Strings.Previous}">
@@ -562,7 +562,7 @@
                               Data="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/>
                     </Button>
                     <Button x:Name="ClearButton" DockPanel.Dock="Right" Style="{StaticResource Flat}" Click="ClearNotes" Padding="10,3" Foreground="{StaticResource Dim}" Content="{x:Static local:Strings.Clear}"/>
-                    <TextBlock x:Name="NotesHeader" Text="{x:Static local:Strings.Notifications}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Tint}" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="NotesHeader" Text="{x:Static local:Strings.Notifications}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Tint}" HorizontalAlignment="Left" VerticalAlignment="Center"/>
                 </DockPanel>
 
                 <ScrollViewer x:Name="SettingsScroll" MaxHeight="660" VerticalScrollBarVisibility="Hidden" Focusable="False" Visibility="{Binding Visibility, ElementName=SettingsMenu}">
