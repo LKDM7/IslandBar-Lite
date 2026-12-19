@@ -69,9 +69,8 @@ public partial class MainWindow
         if (!flying) (coverMix, coverSpeed) = (opening ? 0 : 1, 0);
         flying = true;
         if (opening) compactHeight = goal[1];
-        MiniCover.Opacity = BigArt.Opacity = OldBigArt.Opacity = 0;
-        OldBigArt.BeginAnimation(OpacityProperty, null);
-        OldBigArt.Fill = null;
+        MiniCover.Opacity = BigArt.Opacity = 0;
+        ClearOldArt();
         FlyingArt.Fill = BigArt.Fill;
         FlyingArt.Visibility = Visibility.Visible;
         PositionCover(0);
@@ -96,6 +95,14 @@ public partial class MainWindow
         FlyingArt.RadiusX = FlyingArt.RadiusY = Mix(6,16);
         Canvas.SetLeft(FlyingArt, Math.Clamp(size[0] / 2 + x, 0, Math.Max(0, size[0] - side - 1)));
         Canvas.SetTop(FlyingArt, Math.Clamp(y, 0, Math.Max(0, size[1] - side - 1)));
+    }
+
+    void ClearOldArt()
+    {
+        if (OldMiniArt.Fill == null && OldBigArt.Fill == null) return;
+        OldMiniArt.BeginAnimation(OpacityProperty, null);
+        OldBigArt.BeginAnimation(OpacityProperty, null);
+        OldMiniArt.Fill = OldBigArt.Fill = null;
     }
 
     void EndCoverFlight()

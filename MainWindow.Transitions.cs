@@ -47,7 +47,9 @@ public partial class MainWindow
         var input = field as TextBox;
         var old = label?.Text ?? input.Text;
         if (old == text) return;
-        if (visible && Pace > 0 && field.IsVisible && field.ActualWidth > 0 && old.Length > 0 &&
+        // Les autres vues restent dans l'arbre WPF à opacité nulle. Ne pas recopier leur texte au premier plan.
+        if (visible && Pace > 0 && field.IsVisible && shown?.IsAncestorOf(field) == true &&
+            field.ActualWidth > 0 && old.Length > 0 &&
             !string.IsNullOrEmpty(text) && !field.IsKeyboardFocusWithin && !hidden)
         {
             var copy = new TextBlock
@@ -114,7 +116,7 @@ public partial class MainWindow
         if (knob.RenderTransform is TranslateTransform old && (double)old.GetAnimationBaseValue(TranslateTransform.XProperty) == (on ? 12 : 0)) return;
         var was = switchStates.GetValueOrDefault(choice.Name, on);
         switchStates[choice.Name] = on;
-        var animate = was != on && expanded && SettingsMenu.IsVisible && Pace > 0;
+        var animate = was != on && expanded && track.IsVisible && Pace > 0;
         var move = new TranslateTransform(was ? 12 : 0, 0);
         knob.RenderTransform = move;
         Tween(move, TranslateTransform.XProperty, on ? 12 : 0, animate ? 155 : 0);

@@ -189,7 +189,7 @@ public partial class MainWindow
     {
         var window = GetForegroundWindow();
         if (window == foregroundWindow) return foregroundName;
-        GetWindowThreadProcessId(window, out var pid);
+        if (GetWindowThreadProcessId(window, out var pid) == 0) return "";
         // L'île elle-même (panneau ouvert, éditeur de capture) : revenir ensuite à l'appli n'est pas l'ouvrir, ses notifications restent.
         if (pid == Environment.ProcessId) return foregroundName;
         foregroundSince = foregroundKnown ? DateTime.Now : DateTime.MinValue;

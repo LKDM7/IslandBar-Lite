@@ -16,7 +16,7 @@ public partial class MainWindow
 {
     static bool IsPlaying(Session s) => s.GetPlaybackInfo().PlaybackStatus == PlaybackStatus.Playing;
 
-    public static string Clock(TimeSpan t) => $"{(int)t.TotalMinutes}:{t.Seconds:00}";
+    public static string Clock(TimeSpan t) => $"{(long)t.TotalMinutes}:{t.Seconds:00}";
 
     // Windows prévient quand un lecteur change de morceau, d'état ou de position : la musique n'est relue qu'à ce moment-là,
     // pas chaque seconde. Ces appels arrivent sur les fils de Windows : ils ne font que lever un drapeau.
@@ -104,27 +104,42 @@ public partial class MainWindow
         ShowProgress();
     }
 
+    void ClearTrack()
+    {
+        CancelSeek();
+        trackKey = null;
+        track = null;
+        TrackTitle.Text = Strings.NothingPlaying;
+        TrackArtist.Text = MiniTitle.Text = "";
+        ClearOldArt();
+        MiniArt.Fill = BigArt.Fill = NoArt;
+        SetAccent(NoArt);
+    }
+
     async Task ReadMusic()
     {
         var players = media.GetSessions();
         if (Interlocked.Exchange(ref playersMoved, 0) == 1 || players.Count != followed.Count) FollowPlayers(players);
         var wasPlaying = playing;
-        var before = session?.SourceAppUserModelId;
+        var previous = session;
         session = players.FirstOrDefault(IsPlaying) ?? media.GetCurrentSession();
-        if (before != session?.SourceAppUserModelId) ForgetVolumes();
+        var switched = session != previous;
+        if (switched)
+        {
+            ForgetVolumes();
+            CancelSeek();
+            StopProgress();
+            TimeRow.Visibility = Visibility.Collapsed;
+        }
         playing = session != null && IsPlaying(session);
         if (playing != wasPlaying) ForgetVolumes(); // un flux de son s'ouvre ou se ferme avec la lecture, voir RefreshVolume
         BigArt.Cursor = session != null ? Cursors.Hand : null;
         ShowPlayIcon(playing);
-        if (before != session?.SourceAppUserModelId) SizeCover();
+        if (switched) SizeCover();
 
         if (session == null)
         {
-            (trackKey, track) = (null, null);
-            TrackTitle.Text = Strings.NothingPlaying;
-            TrackArtist.Text = MiniTitle.Text = "";
-            MiniArt.Fill = BigArt.Fill = NoArt;
-            SetAccent(NoArt);
+            ClearTrack();
             TimeRow.Visibility = Visibility.Collapsed;
             (time, volumes) = (null, null);
             return;
@@ -138,22 +153,30 @@ public partial class MainWindow
         playbackRate = playback.PlaybackRate is double rate and > 0 and <= 16 ? rate : 1;
         var retitled = Interlocked.Exchange(ref titleMoved, 0) == 1;
         var shape = (session.SourceAppUserModelId, time.StartTime, time.EndTime);
-        if (track == null || retitled || shape != trackShape || BigArt.Fill == NoArt || ++trackAge >= TrackCheckEvery)
+        if (!seekable || duration != time.EndTime) CancelSeek();
+        if (switched || track == null || retitled || shape != trackShape || BigArt.Fill == NoArt || ++trackAge >= TrackCheckEvery)
         {
             var source = session;
             var properties = await source.TryGetMediaPropertiesAsync().AsTask().WaitAsync(PlayerTimeout);
             if (session != source) return;
+            if (properties == null)
+            {
+                ClearTrack();
+                return;
+            }
             track = properties;
             (trackShape, trackAge) = (shape, 0);
         }
         var key = $"{session.SourceAppUserModelId}|{track.Title}|{track.Artist}";
         // Certains lecteurs publient la pochette après le titre : on la redemande tant qu'elle manque.
         // Signalé sans que le titre change : c'est souvent la pochette, publiée un instant après lui.
-        if (key != trackKey || BigArt.Fill == NoArt || retitled)
+        if (switched || key != trackKey || BigArt.Fill == NoArt || retitled)
         {
-            var next = key != trackKey;
+            var next = switched || key != trackKey;
             if (next) // autre morceau, peut-être un autre onglet : autre flux de son
             {
+                CancelSeek();
+                StopProgress();
                 artTries = 0;
                 ForgetVolumes();
             }
@@ -173,9 +196,11 @@ public partial class MainWindow
     void ShowProgress()
     {
         if (!expanded || session == null || time == null) return;
+        if (duration != time.EndTime) StopProgress();
         duration = time.EndTime;
-        TimeRow.Visibility = time.EndTime > TimeSpan.Zero ? Visibility.Visible : Visibility.Collapsed;
-        if (time.EndTime <= TimeSpan.Zero) return;
+        var finite = duration > TimeSpan.Zero && duration < TimeSpan.MaxValue;
+        TimeRow.Visibility = VisibleIf(finite);
+        if (!finite) return;
         ProgressTrack.IsHitTestVisible = seekable;
         ProgressTrack.Cursor = seekable ? Cursors.Hand : null;
         if (ProgressTrack.IsMouseCaptured) return; // le curseur tenu à la souris ne doit pas revenir en arrière
@@ -186,14 +211,20 @@ public partial class MainWindow
         TimeEnd.Text = Clock(time.EndTime);
     }
 
-    internal static TimeSpan PlaybackPosition(TimeSpan position, TimeSpan elapsed, TimeSpan end, double rate) =>
-        TimeSpan.FromSeconds(Math.Clamp(position.TotalSeconds + Math.Max(0, elapsed.TotalSeconds) * rate, 0, end.TotalSeconds));
+    internal static TimeSpan PlaybackPosition(TimeSpan position, TimeSpan elapsed, TimeSpan end, double rate)
+    {
+        if (end <= TimeSpan.Zero) return TimeSpan.Zero;
+        if (!double.IsFinite(rate) || rate < 0) rate = 0;
+        var seconds = position.TotalSeconds + Math.Max(0, elapsed.TotalSeconds) * rate;
+        return seconds >= end.TotalSeconds ? end : TimeSpan.FromSeconds(Math.Max(0, seconds));
+    }
 
     // WPF anime la jauge entre les relevés. La vitesse d'animation du Studio ne change jamais celle du morceau.
     void RunProgress(TimeSpan position, double rate)
     {
         var fraction = position / duration;
-        if (rate == 0 || Pace == 0 || !expanded || !ProgressTrack.IsVisible || position >= duration)
+        if (rate <= 0 || Pace == 0 || !expanded || !ProgressTrack.IsVisible || position >= duration ||
+            (duration - position).TotalSeconds / rate >= TimeSpan.MaxValue.TotalSeconds)
         {
             StopProgress();
             ProgressScale.ScaleX = fraction;
@@ -260,11 +291,14 @@ public partial class MainWindow
         if (track.Thumbnail == null) return NoArt;
         try
         {
-            using var thumbnail = await track.Thumbnail.OpenReadAsync().AsTask().WaitAsync(PlayerTimeout);
+            using var timeout = new CancellationTokenSource(PlayerTimeout);
+            using var thumbnail = await track.Thumbnail.OpenReadAsync().AsTask(timeout.Token).WaitAsync(timeout.Token);
+            var length = thumbnail.Size;
+            if (length is 0 or > 8 * 1024 * 1024) return NoArt;
             using var source = thumbnail.AsStreamForRead();
-            using var copy = new MemoryStream();
-            await source.CopyToAsync(copy).WaitAsync(PlayerTimeout); // un lecteur figé ne doit pas bloquer Poll
-            copy.Position = 0;
+            var bytes = new byte[(int)length];
+            await source.ReadExactlyAsync(bytes, timeout.Token).AsTask().WaitAsync(timeout.Token);
+            using var copy = new MemoryStream(bytes, writable: false);
             return new ImageBrush(Decode(copy)) { Stretch = Stretch.UniformToFill };
         }
         catch (Exception ex)

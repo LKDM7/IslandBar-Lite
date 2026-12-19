@@ -20,6 +20,7 @@ public partial class MainWindow
     [DllImport("gdi32")] static extern nint CreateRoundRectRgn(int x, int y, int right, int bottom, int rx, int ry);
     [DllImport("gdi32")] static extern bool DeleteObject(nint handle);
     nint glass;
+    (int Width, int Height, int Radius) glassShape;
     bool noBlur, shuttingDown;
 
     // Des contours de moins en moins opaques, sans flouter le texte et les icônes du panneau.
@@ -64,6 +65,7 @@ public partial class MainWindow
     {
         if (glass != 0) DestroyWindow(glass);
         glass = 0;
+        glassShape = default;
     }
 
     void Glass()
@@ -90,9 +92,15 @@ public partial class MainWindow
         var scale = System.Windows.Media.VisualTreeHelper.GetDpi(this);
         int w = (int)Math.Round(Pill.ActualWidth * scale.DpiScaleX), h = (int)Math.Round(Pill.ActualHeight * scale.DpiScaleY);
         int r = (int)Math.Round(size[2] * 2 * scale.DpiScaleX);
-        var region = CreateRoundRectRgn(0, 0, w + 1, h + 1, r, r);
-        if (region == 0 || SetWindowRgn(glass, region, true) == 0)
-        { if (region != 0) DeleteObject(region); RemoveGlass(); return; }
-        SetWindowPos(glass, new WindowInteropHelper(this).Handle, (int)where.X, (int)where.Y, w, h, 0x0050);
+        // Un simple déplacement conserve la région déjà confiée à Windows.
+        if (glassShape != (w, h, r))
+        {
+            var region = CreateRoundRectRgn(0, 0, w + 1, h + 1, r, r);
+            if (region == 0 || SetWindowRgn(glass, region, true) == 0)
+            { if (region != 0) DeleteObject(region); RemoveGlass(); return; }
+            glassShape = (w, h, r);
+        }
+        if (!SetWindowPos(glass, new WindowInteropHelper(this).Handle, (int)where.X, (int)where.Y, w, h, 0x0050))
+            RemoveGlass();
     }
 }

@@ -25,7 +25,7 @@ public partial class MainWindow
     void Next(object sender, RoutedEventArgs e) => Control(s => s.TrySkipNextAsync());
 
     static double Fraction(MouseEventArgs e, FrameworkElement track) =>
-        Math.Clamp(e.GetPosition(track).X / track.ActualWidth, 0, 1);
+        track.ActualWidth > 0 ? Math.Clamp(e.GetPosition(track).X / track.ActualWidth, 0, 1) : 0;
 
     // Au survol, un repère et une bulle montrent où mènerait le clic.
     static void Preview(Canvas overlay, double fraction, string text)
@@ -47,9 +47,14 @@ public partial class MainWindow
 
     void SeekDown(object sender, MouseButtonEventArgs e)
     {
+        if (!seekable || session == null || !ProgressTrack.CaptureMouse()) return;
         StopProgress();
-        ProgressTrack.CaptureMouse();
         SeekFromMouse(e);
+    }
+
+    void CancelSeek()
+    {
+        if (ProgressTrack.IsMouseCaptured) ProgressTrack.ReleaseMouseCapture();
     }
 
     void SeekDrag(object sender, MouseEventArgs e)
@@ -63,9 +68,10 @@ public partial class MainWindow
     void SeekUp(object sender, MouseButtonEventArgs e)
     {
         if (!ProgressTrack.IsMouseCaptured) return;
-        ProgressTrack.ReleaseMouseCapture();
-        var fraction = ProgressScale.ScaleX;
-        Control(s => s.TryChangePlaybackPositionAsync((s.GetTimelineProperties().EndTime * fraction).Ticks));
+        CancelSeek();
+        if (!expanded || !seekable || !ProgressTrack.IsVisible || duration != time?.EndTime) return;
+        var target = duration * ProgressScale.ScaleX;
+        Control(s => s.TryChangePlaybackPositionAsync(target.Ticks));
     }
 
     // Sans session audio reconnue pour cette app, la ligne reste cachée : rien d'autre n'est jamais réglé à sa place.

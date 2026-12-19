@@ -38,7 +38,7 @@ static class Avatars
             if (sqlite3_prepare_v2(db, $"SELECT {column} FROM Notification WHERE Id = ?", -1, out var statement, 0) != SQLITE_OK) return null;
             try
             {
-                sqlite3_bind_int64(statement, 1, id);
+                if (sqlite3_bind_int64(statement, 1, id) != SQLITE_OK) return null;
                 return sqlite3_step(statement) == SQLITE_ROW ? Marshal.PtrToStringUTF8(sqlite3_column_text(statement, 0)) : null;
             }
             finally { sqlite3_finalize(statement); }

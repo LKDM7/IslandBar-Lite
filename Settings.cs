@@ -55,6 +55,8 @@ public class Settings
             var data = JsonSerializer.Deserialize<Settings>(json) ?? new();
             data.Apps = data.Apps?.Where(kv => kv.Value != null).ToDictionary() ?? [];
             data.Keys ??= [];
+            if (data.Bar is Point point && (!double.IsFinite(point.X) || !double.IsFinite(point.Y))) data.Bar = null;
+            if (!Enum.IsDefined(data.Side)) data.Side = Side.None;
             var profiles = data.AudioProfiles;
             data.AudioProfiles = new(StringComparer.OrdinalIgnoreCase);
             foreach (var (name, levels) in profiles ?? [])

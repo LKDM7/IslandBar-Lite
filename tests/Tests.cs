@@ -119,6 +119,8 @@ static class Tests
             && Monitors.PillTop(660, 96, 672, 700) == 570 // écran utile plus bas que la fenêtre : la barre reste au-dessus de la barre des tâches
             && Monitors.PillTop(300, 900, 672, 700) == 6 // panneau plus haut que la place : collé en haut
             && Settings.Parse("{}").Side == Side.None
+            && Settings.Parse("""{"Quiet":true,"Bar":{"X":1e3000,"Y":1}}""") is { Quiet: true, Bar: null }
+            && Settings.Parse("""{"Side":99,"Quiet":true}""") is { Side: Side.None, Quiet: true }
             && !Settings.Parse("{}").FlatOnSide // par défaut, debout sur les côtés
             && Settings.Parse(JsonSerializer.Serialize(new Settings { Side = Side.Right, Bar = new(10, 20) })) is { Side: Side.Right, Bar: { } docked } && docked == new Point(10, 20)
             && Monitors.Nearest([main, side], -100, 500) == side
@@ -175,7 +177,10 @@ static class Tests
         if (MainWindow.PlaybackPosition(start, elapsed, end, 1.5) != TimeSpan.FromSeconds(13) ||
             MainWindow.PlaybackPosition(start, elapsed, end, 0) != start ||
             MainWindow.PlaybackPosition(start, -elapsed, end, 1) != start ||
-            MainWindow.PlaybackPosition(start, end, end, 1) != end) return false;
+            MainWindow.PlaybackPosition(start, end, end, 1) != end ||
+            MainWindow.PlaybackPosition(start, elapsed, -end, 1) != TimeSpan.Zero ||
+            MainWindow.PlaybackPosition(start, elapsed, end, double.NaN) != start ||
+            MainWindow.PlaybackPosition(TimeSpan.MaxValue, elapsed, TimeSpan.MaxValue, 1) != TimeSpan.MaxValue) return false;
         var row = new MixRow("Radio", null, true, []) { ProcessKey = "radio" };
         row.Show(.25, true);
         var saved = new Settings();

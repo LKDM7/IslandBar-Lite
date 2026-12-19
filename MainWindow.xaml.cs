@@ -135,7 +135,7 @@ public partial class MainWindow : Window
         ProgressTrack.IsVisibleChanged += (_, _) =>
         {
             if (ProgressTrack.IsVisible) ShowProgress();
-            else StopProgress();
+            else { CancelSeek(); StopProgress(); }
         };
         foreach (System.Windows.Shapes.Shape bar in Bars.Children) bar.Fill = accent;
         barScales = Bars.Children.Cast<UIElement>().Select(bar => (ScaleTransform)(bar.RenderTransform = new ScaleTransform(1, .35))).ToArray();
@@ -298,6 +298,7 @@ public partial class MainWindow : Window
     {
         if (!expanded) return;
         expanded = false;
+        CancelSeek();
         StopProgress();
         SetNoActivate(true);
         if (restoreFocus) Player.Front(previousWindow);

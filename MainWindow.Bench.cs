@@ -82,6 +82,22 @@ public partial class MainWindow
             }
             if (Environment.GetCommandLineArgs().Contains("--modules-demo"))
             {
+                expanded = false;
+                playing = true;
+                MiniTitle.Text = "Premier morceau";
+                Apply();
+                UpdateLayout();
+                toast = new Note("Message", "Test", DateTime.Now);
+                Apply();
+                UpdateLayout();
+                Roll(MiniTitle, "Deuxième morceau", true, title: true);
+                if (shown != ToastView || MotionLayer.Children.Count != 1 || MiniTitle.Text != "Deuxième morceau")
+                    throw new InvalidOperationException("Title over notification");
+                toast = null;
+                playing = false;
+                MiniTitle.Text = "";
+                expanded = true;
+                Apply();
                 settings.AudioProfiles["Jeu"] = new() { ["Example"] = new(.25f,false) };
                 settings.AudioProfiles["Travail"] = new() { ["Example"] = new(.5f,true) };
                 ListProfiles();
