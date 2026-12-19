@@ -2,6 +2,8 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
 using Session = Windows.Media.Control.GlobalSystemMediaTransportControlsSession;
 
 namespace IslandBar;
@@ -28,14 +30,42 @@ public partial class MainWindow
         track.ActualWidth > 0 ? Math.Clamp(e.GetPosition(track).X / track.ActualWidth, 0, 1) : 0;
 
     // Au survol, un repère et une bulle montrent où mènerait le clic.
-    static void Preview(Canvas overlay, double fraction, string text)
+    Canvas lastPreview;
+    long previewTime;
+    double previewX;
+
+    void Preview(Canvas overlay, double fraction, string text)
     {
         var (knob, bubble) = ((FrameworkElement)overlay.Children[0], (Border)overlay.Children[1]);
         var x = fraction * ((FrameworkElement)overlay.Parent).ActualWidth;
-        ((TextBlock)bubble.Child).Text = text;
-        bubble.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        var label = (TextBlock)bubble.Child;
+        if (label.Text != text)
+        {
+            label.Text = text;
+            // Mesurer le nouveau libellé dès ce mouvement, avant la prochaine passe de mise en page.
+            bubble.InvalidateMeasure();
+            bubble.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        }
         Canvas.SetLeft(bubble, x - bubble.DesiredSize.Width / 2);
         Canvas.SetLeft(knob, x - knob.Width / 2);
+        var now = Environment.TickCount64;
+        var dt = now - previewTime;
+        if (lastPreview == overlay && dt < 12 && Pace > 0) return;
+        var tilt = lastPreview == overlay && dt is >= 12 and < 120 && Pace > 0
+            ? Math.Clamp((x - previewX) / dt * 5, -8, 8) : 0;
+        (lastPreview, previewX, previewTime) = (overlay, x, now);
+        if (bubble.RenderTransform is not RotateTransform rotation || rotation.IsFrozen)
+        {
+            bubble.RenderTransformOrigin = new Point(.5, 1);
+            bubble.RenderTransform = rotation = new RotateTransform();
+        }
+        if (tilt == 0) { rotation.BeginAnimation(RotateTransform.AngleProperty, null); return; }
+        var swing = new DoubleAnimationUsingKeyFrames { FillBehavior = FillBehavior.Stop };
+        swing.KeyFrames.Add(new LinearDoubleKeyFrame(rotation.Angle, KeyTime.FromTimeSpan(TimeSpan.Zero)));
+        swing.KeyFrames.Add(new EasingDoubleKeyFrame(tilt, KeyTime.FromTimeSpan(Motion(60)), new QuadraticEase()));
+        swing.KeyFrames.Add(new EasingDoubleKeyFrame(0, KeyTime.FromTimeSpan(Motion(240)),
+            new CubicEase { EasingMode = EasingMode.EaseOut }));
+        rotation.BeginAnimation(RotateTransform.AngleProperty, swing);
     }
 
     void SeekFromMouse(MouseEventArgs e)
@@ -124,7 +154,7 @@ public partial class MainWindow
 
     void ShowVolume(double level)
     {
-        VolumeScale.ScaleX = level;
+        VolumeLevel.Pour(level, expanded && PointerMotion ? Pace : 0, VolumeTrack.IsMouseCaptured);
         VolumeText.Text = Strings.Percent(level * 100);
     }
 

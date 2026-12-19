@@ -160,6 +160,15 @@ static class Tests
                 (x, v) = MainWindow.Spring(x, v, 420, 1d / hz);
             return x;
         }
+        var knob = MainWindow.StretchAtHalf(0, 14, 12, 14, 6);
+        if (knob != (3d, 20d) || MainWindow.StretchAtHalf(12, 14, 0, 14, 6) != knob ||
+            MainWindow.StretchAtHalf(200, 30, 0, 60, 32) != (84d, 77d) ||
+            MainWindow.StretchAtHalf(4, 30, 4, 30, 32) != (4d, 30d)) return false;
+        var gauge = new LiquidBar();
+        gauge.Pour(1.2, 0);
+        if (gauge.Level != 1 || gauge.Front != 1) return false;
+        gauge.Pour(double.NaN, 0);
+        if (gauge.Level != 0 || gauge.Front != 0) return false;
         var a = At(60);
         if (MainWindow.Attraction(0) != 0 || MainWindow.Attraction(60) != 0 ||
             MainWindow.Attraction(20) is <= 0 or >= 20 || MainWindow.Attraction(-20) != -MainWindow.Attraction(20)) return false;

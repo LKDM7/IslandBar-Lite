@@ -57,6 +57,7 @@
 
         <Style x:Key="ButtonMotion" TargetType="ButtonBase">
             <EventSetter Event="MouseEnter" Handler="ButtonFeedback"/>
+            <EventSetter Event="MouseMove" Handler="MagnetMove"/>
             <EventSetter Event="MouseLeave" Handler="ButtonFeedback"/>
             <EventSetter Event="PreviewMouseLeftButtonDown" Handler="ButtonFeedback"/>
             <EventSetter Event="PreviewMouseLeftButtonUp" Handler="ButtonFeedback"/>
@@ -235,7 +236,7 @@
             <Button Style="{StaticResource Setting}" Click="ChoiceClick" AutomationProperties.Name="{Binding Name}" AutomationProperties.ItemStatus="{Binding State}">
                 <DockPanel>
                     <Border x:Name="Track" DockPanel.Dock="Right" Tag="{Binding On, NotifyOnTargetUpdated=True}" TargetUpdated="SwitchChanged" Loaded="SwitchChanged" Width="30" Height="18" CornerRadius="9" Background="#40FFFFFF" VerticalAlignment="Center" Margin="14,0,0,0">
-                        <Ellipse x:Name="Knob" Width="14" Height="14" Fill="White" HorizontalAlignment="Left" Margin="2,0"/>
+                        <Border x:Name="Knob" Width="14" Height="14" CornerRadius="7" Background="White" HorizontalAlignment="Left" Margin="2,0"/>
                     </Border>
                     <StackPanel VerticalAlignment="Center">
                         <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
@@ -358,6 +359,7 @@
                 <Grid x:Name="MiniCover">
                     <Rectangle x:Name="MiniArt" Width="22" Height="22" RadiusX="6" RadiusY="6" Cursor="Hand" MouseLeftButtonUp="ArtClick"/>
                     <Rectangle x:Name="OldMiniArt" RadiusX="6" RadiusY="6" Opacity="0" IsHitTestVisible="False"/>
+                    <Rectangle x:Name="MiniGlint" RadiusX="6" RadiusY="6" IsHitTestVisible="False"/>
                 </Grid>
                 <TextBlock x:Name="MiniTitle" MaxWidth="180" FontSize="12.5" FontWeight="Medium" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="8,0,11,0"/>
                 <StackPanel x:Name="Bars" Orientation="Horizontal" VerticalAlignment="Center">
@@ -399,6 +401,7 @@
                         </Canvas>
                         <Rectangle x:Name="BigArt" MouseEnter="CoverHover" MouseLeave="CoverHover" RenderTransformOrigin=".5,.5" Width="70" Height="70" RadiusX="16" RadiusY="16" MouseLeftButtonUp="ArtClick"/>
                         <Rectangle x:Name="OldBigArt" RadiusX="16" RadiusY="16" Opacity="0" IsHitTestVisible="False"/>
+                        <Rectangle x:Name="BigGlint" RadiusX="16" RadiusY="16" IsHitTestVisible="False"/>
                         <Path x:Name="ArtPlaceholder" Width="29" Height="29" Stretch="Uniform" Fill="{DynamicResource Tint}" IsHitTestVisible="False" VerticalAlignment="Center" HorizontalAlignment="Center" Data="M9 4L21 2V16A4 3.5 0 1 1 19 13V7L11 8.5V18A4 3.5 0 1 1 9 15Z"/>
                     <StackPanel Grid.Column="1" Margin="13,0,8,0" VerticalAlignment="Center">
                         <TextBlock x:Name="TrackTitle" HorizontalAlignment="Left" Text="{x:Static local:Strings.NothingPlaying}" FontSize="17" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
@@ -458,11 +461,7 @@
                         <Grid VerticalAlignment="Center" Height="6" RenderTransformOrigin=".5,.5">
                             <Grid.RenderTransform><ScaleTransform/></Grid.RenderTransform>
                             <Rectangle Fill="#33FFFFFF" RadiusX="3" RadiusY="3"/>
-                            <Rectangle Fill="White" RadiusX="3" RadiusY="3" RenderTransformOrigin="0,0.5">
-                                <Rectangle.RenderTransform>
-                                    <ScaleTransform x:Name="VolumeScale" ScaleX="0"/>
-                                </Rectangle.RenderTransform>
-                            </Rectangle>
+                            <local:LiquidBar x:Name="VolumeLevel" Fill="White" IsHitTestVisible="False"/>
                         </Grid>
                         <Canvas x:Name="VolumePreview" IsHitTestVisible="False" Opacity="0">
                             <Ellipse Style="{StaticResource TrackKnob}"/>
@@ -500,7 +499,7 @@
                 </Border>
 
                 <!-- Mixeur : le volume de chaque appli qui a du son ouvert, déplié sous la musique, relu à chaque ouverture. Voir MainWindow.Mixer -->
-                <Button Style="{StaticResource Row}" Margin="8,3,8,0" Click="MixClick">
+                <Button x:Name="MixButton" Style="{StaticResource Row}" Margin="8,3,8,0" Click="MixClick">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="38"/>

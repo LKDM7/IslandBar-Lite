@@ -19,10 +19,10 @@ public partial class MainWindow
             Left = Top = -18000;
             firstNotificationPoll = false;
             void Write(string line) => File.AppendAllText(path, line + "\n");
-            async Task Snapshot(string name)
+            async Task Snapshot(string name, int delay = 750)
             {
                 UpdateLayout(); Apply();
-                await Task.Delay(750);
+                await Task.Delay(delay);
                 UpdateLayout();
                 var bmp = new RenderTargetBitmap((int)Math.Ceiling(Pill.Width * 1.5), (int)Math.Ceiling(Pill.Height * 1.5), 144, 144, PixelFormats.Pbgra32);
                 var visual = new DrawingVisual();
@@ -79,6 +79,53 @@ public partial class MainWindow
                 settings.Tiny=true;
                 Apply();
                 settings.Tiny=false;
+            }
+            if (Environment.GetCommandLineArgs().Contains("--motion-demo"))
+            {
+                settings.Motion = 1;
+                VolumeRow.Visibility = Visibility.Visible;
+                TrackTitle.Text = "Nouvelle piste";
+                TrackArtist.Text = "IslandBar";
+                ShowVolume(.22);
+                await Snapshot("motion-start");
+                VolumeLevel.Pour(.78, Pace, dragging: true);
+                ShowVolume(.78);
+                if (VolumeLevel.Front != .78) throw new InvalidOperationException("Volume drag");
+                MoveMagnet(GearButton, new Point(23, 18));
+                ChangeArt(new LinearGradientBrush(Colors.Coral, Colors.Indigo, 45), true);
+                Preview(VolumePreview, .52, "52 %");
+                previewTime = Environment.TickCount64 - 28;
+                Preview(VolumePreview, .78, "78 %");
+                VolumePreview.Opacity = 1;
+                await Snapshot("motion-player", 78);
+                VolumePreview.Opacity = 0;
+                MoveMagnet(GearButton, null);
+                await Task.Delay(340);
+                var bubble = (FrameworkElement)VolumePreview.Children[1];
+                if (Math.Abs(System.Windows.Controls.Canvas.GetLeft(bubble) + bubble.ActualWidth / 2 - VolumeTrack.ActualWidth * .78) > 1)
+                    throw new InvalidOperationException("Preview position");
+                if (bubble.RenderTransform is not RotateTransform { Angle: 0 })
+                    throw new InvalidOperationException("Preview tilt");
+                if (Math.Abs(VolumeLevel.Front - .78) > .001 || OldBigArt.Fill != null || BigGlint.Fill != null)
+                    throw new InvalidOperationException("Volume or cover transition");
+                Unfold(SettingsMenu);
+                StudioHeader.IsChecked = true;
+                await Snapshot("motion-settings");
+                var toggle = StudioPanel.Children.OfType<System.Windows.Controls.ContentControl>().First(c => c.Content is Choice);
+                ((Choice)toggle.Content).Pick();
+                await Snapshot("motion-switch", 85);
+                ((Choice)toggle.Content).Pick();
+                await Task.Delay(320);
+                if (PointerMotion && SettingsScroll.RenderTransformOrigin.X < .8)
+                    throw new InvalidOperationException("Settings origin");
+                Unfold(null);
+                settings.Motion = 0;
+                ShowVolume(.4);
+                Unfold(SettingsMenu);
+                if (VolumeLevel.Front != .4 || SettingsScroll.RenderTransform != Transform.Identity)
+                    throw new InvalidOperationException("Reduced motion");
+                Write("motion done");
+                return;
             }
             if (Environment.GetCommandLineArgs().Contains("--modules-demo"))
             {

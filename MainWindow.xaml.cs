@@ -158,7 +158,7 @@ public partial class MainWindow : Window
             {
                 if (e.Delta>0) Next(null,null); else Prev(null,null);
             }
-            else { RefreshVolume(); SetVolume(VolumeScale.ScaleX+Math.Sign(e.Delta)*VolumeStep); }
+            else { RefreshVolume(); SetVolume(VolumeLevel.Level+Math.Sign(e.Delta)*VolumeStep); }
             e.Handled=true;
         };
         Pill.MouseDown+=(_,e)=>
@@ -428,8 +428,8 @@ public partial class MainWindow : Window
             case Key.Space: PlayPause(null, null); break;
             case Key.Left: Prev(null, null); break;
             case Key.Right: Next(null, null); break;
-            case Key.Up: SetVolume(VolumeScale.ScaleX + VolumeStep); break;
-            case Key.Down: SetVolume(VolumeScale.ScaleX - VolumeStep); break;
+            case Key.Up: SetVolume(VolumeLevel.Level + VolumeStep); break;
+            case Key.Down: SetVolume(VolumeLevel.Level - VolumeStep); break;
             case Key.S: OutputClick(null, null); break;
             case Key.Enter when !SettingsMenu.IsVisible: OpenNote(notes.FirstOrDefault()); break; // réglages ouverts : la liste est cachée
             case Key.Delete when !SettingsMenu.IsVisible: ClearNotes(null, null); break;
@@ -474,14 +474,19 @@ public partial class MainWindow : Window
         recording=false;
         if (settingsOpen) { SettingsScroll.ScrollToTop(); ResetKeyLabels(); }
         LiteMusic.Visibility = VisibleIf(!settingsOpen);
-        if (open != null) AnimatePage(open);
+        if (open == MixTab) OpenFrom(MixTab, MixButton);
         if (!settingsOpen) StudioHeader.IsChecked = QuietHeader.IsChecked = ScreenHeader.IsChecked = AppsHeader.IsChecked = false;
         // Les réglages prennent la place des notifications ; l'en-tête devient « Réglages », voir Apply.
         NotesSection.Visibility = ClearButton.Visibility = settingsOpen ? Visibility.Collapsed : Visibility.Visible;
         MixTab.Visibility = open == MixTab ? Visibility.Visible : Visibility.Collapsed;
         GearButton.Background = settingsOpen ? GearOpen : Brushes.Transparent;
         OutputChevron.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation(open == OutputMenu ? 180 : 0, Motion(180)));
-        if (open == OutputMenu) FillOutputs();
+        if (open == OutputMenu)
+        {
+            FillOutputs();
+            OpenFrom(OutputMenu, OutputRow);
+        }
+        if (settingsOpen) OpenFrom(SettingsScroll, GearButton);
         if (open == SettingsMenu) FillSettings();
         MixChevron.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation(open == MixTab ? 180 : 0, Motion(180)));
         if (open == MixTab) RefreshMixer();

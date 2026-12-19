@@ -102,6 +102,8 @@ public partial class MainWindow
         if (OldMiniArt.Fill == null && OldBigArt.Fill == null) return;
         OldMiniArt.BeginAnimation(OpacityProperty, null);
         OldBigArt.BeginAnimation(OpacityProperty, null);
+        OldMiniArt.OpacityMask = OldBigArt.OpacityMask = null;
+        MiniGlint.Fill = BigGlint.Fill = null;
         OldMiniArt.Fill = OldBigArt.Fill = null;
     }
 

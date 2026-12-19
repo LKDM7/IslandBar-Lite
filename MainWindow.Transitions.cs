@@ -116,10 +116,11 @@ public partial class MainWindow
         if (knob.RenderTransform is TranslateTransform old && (double)old.GetAnimationBaseValue(TranslateTransform.XProperty) == (on ? 12 : 0)) return;
         var was = switchStates.GetValueOrDefault(choice.Name, on);
         switchStates[choice.Name] = on;
-        var animate = was != on && expanded && track.IsVisible && Pace > 0;
-        var move = new TranslateTransform(was ? 12 : 0, 0);
-        knob.RenderTransform = move;
-        Tween(move, TranslateTransform.XProperty, on ? 12 : 0, animate ? 155 : 0);
+        var animate = was != on && expanded && track.IsVisible && PointerMotion;
+        var move = knob.RenderTransform as TranslateTransform;
+        if (move == null || move.IsFrozen)
+            knob.RenderTransform = move = new TranslateTransform(was ? 12 : 0, 0);
+        SlidePill(knob, move, on ? 12 : 0, 14, animate ? 210 : 0, 6);
         var green = ((SolidColorBrush)FindResource("SwitchOn")).Color;
         var gray = Color.FromArgb(64, 255, 255, 255);
         var brush = new SolidColorBrush(on ? green : gray);
