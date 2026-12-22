@@ -55,7 +55,7 @@ public sealed class LiquidBar : FrameworkElement
         BeginAnimation(WaveProperty, wave);
     }
 
-    protected override void OnRender(DrawingContext dc)
+    protected override void OnRender(DrawingContext drawingContext)
     {
         var width = ActualWidth * Front;
         var h = ActualHeight;
@@ -64,7 +64,7 @@ public sealed class LiquidBar : FrameworkElement
         var wave = (double)GetValue(WaveProperty) * r;
         if (Math.Abs(wave) < .01 || width < 4 * h)
         {
-            dc.DrawRoundedRectangle(Fill, null, new Rect(0, 0, width, h), r, r);
+            drawingContext.DrawRoundedRectangle(Fill, null, new Rect(0, 0, width, h), r, r);
             return;
         }
         var end = width - r;
@@ -85,6 +85,6 @@ public sealed class LiquidBar : FrameworkElement
             c.ArcTo(new Point(r, 0), new Size(r, r), 0, false, SweepDirection.Clockwise, true, false);
         }
         path.Freeze();
-        dc.DrawGeometry(Fill, null, path);
+        drawingContext.DrawGeometry(Fill, null, path);
     }
 }

@@ -31,10 +31,37 @@ public static class Strings
     public static string OutOf(int part, int total) => T($"{part} sur {total}", $"{part} of {total}");
     public static string NoApps => T("Aucune application pour l'instant", "No apps yet");
     public static string ScreenLabel => T("Écran", "Screen");
+    public static string Home => T("Accueil", "Home");
+    public static string MemoTab => T("Bloc-notes", "Notepad");
+    public static string EmptyMemo => T("Écris une note…", "Write a note…");
+    public static string ShelfTab => T("Étagère", "Shelf");
     public static string MixTab => T("Mixeur", "Mixer");
     public static string NoMix => T("Aucune appli n'a de son ouvert pour l'instant.", "No app has sound open right now.");
     public static string SystemSounds => T("Sons système", "System sounds");
     public static string MuteApp => T("Couper ou remettre le son", "Mute or unmute");
+    public static string ShelfGroup => T("FICHIERS", "FILES");
+    public static string ShotGroup => T("CAPTURES", "SCREENSHOTS");
+    public static string NoShelf => T(
+        "Glisse des fichiers sur l'île pour les garder sous la main, puis glisse-les où tu veux. Barre cachée : Ctrl + Alt + ² pendant le glisser l'ouvre.",
+        "Drag files onto the island to keep them at hand, then drag them wherever you want. Bar hidden: Ctrl + Alt + the key left of 1 opens it while dragging.");
+    public static string Shelved(int count) => count > 1 ? T($"{count} fichiers sur l'étagère", $"{count} files on the shelf") : T("Sur l'étagère", "On the shelf");
+    public static string ShelfItemHint => T("Clic : ouvrir · clic droit : afficher dans le dossier · glisser : déposer ailleurs", "Click: open · right-click: show in folder · drag: drop elsewhere");
+    public static string DragAll => T("⠿ Tout glisser", "⠿ Drag all");
+    public static string DragAllHint => T("Glisse ce bouton pour déposer tous les fichiers d'un coup", "Drag this button to drop every file at once");
+    public static string RemoveAll => T("Tout retirer", "Remove all");
+    public static string Remove => T("Retirer de l'étagère (le fichier reste où il est)", "Remove from the shelf (the file stays where it is)");
+    public static string NoShots => T("Utilise Win + Maj + S pour faire une capture.", "Press Win + Shift + S to take a screenshot.");
+    public static string ShotFolder => T("Dossier", "Folder");
+    public static string DeleteShot => T("Mettre à la corbeille", "Move to the Recycle Bin");
+    public static string DeleteAllShots => T("Tout supprimer", "Delete all");
+    public static string ConfirmDeleteShots(int count) => T(
+        $"Mettre {count} capture{(count > 1 ? "s" : "")} à la corbeille ?", $"Move {count} screenshot{(count == 1 ? "" : "s")} to the Recycle Bin?");
+    public static string Checklist => T("☐ Case", "☐ Checkbox");
+    public static string ChecklistHint => T("Ajoute ou retire une case sur la ligne. Clic sur une case : cochée. Entrée : case suivante.", "Adds or removes a box on the line. Click a box to tick it. Enter: next box.");
+    public static string CopyAll => T("Tout copier", "Copy all");
+    public static string Copied => T("Copié", "Copied");
+    public static string MemoNotSaved => T("Note non enregistrée. Nouvelle tentative dans 5 s. Copie ton texte avant de quitter.", "Note not saved. Retrying in 5 seconds. Copy your text before quitting.");
+    public static string MemoUnreadable => T("Impossible de lire notes.txt. Vérifie l’accès au fichier et relance IslandBar.", "Can't read notes.txt: nothing is changed until the island restarts.");
     public static string GroupNotifications => T("NOTIFICATIONS", "NOTIFICATIONS");
     public static string GroupSystem => T("SYSTÈME", "SYSTEM");
     public static string ClickToInstall => T("Clique pour l'installer", "Click to install");

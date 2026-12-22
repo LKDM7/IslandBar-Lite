@@ -31,6 +31,9 @@ public class Settings
     public Dictionary<string, int> Keys { get; set; } = [];
     public uint Shortcut { get; set; }
     public uint Mods { get; set; } = 3;
+    // Les données sont communes aux deux éditions, les choix de modules sont indépendants.
+    public bool LiteShelf { get; set; } = true;
+    public bool LiteMemo { get; set; } = true;
     public string Screen { get; set; } // nom Windows de l'écran choisi ; absent : l'écran principal
     public Point? Bar { get; set; } // milieu de la barre posée à la main ; absent : en haut, au centre de l'écran
     public Side Side { get; set; } // collée contre un côté, à la hauteur de Bar ; None : libre, couchée
@@ -53,6 +56,8 @@ public class Settings
         try
         {
             var data = JsonSerializer.Deserialize<Settings>(json) ?? new();
+            // Les anciens réglages pouvaient cumuler les deux modes. « Toujours » avait priorité.
+            if (data.Quiet) data.QuietFullscreen = false;
             data.Apps = data.Apps?.Where(kv => kv.Value != null).ToDictionary() ?? [];
             data.Keys ??= [];
             if (data.Bar is Point point && (!double.IsFinite(point.X) || !double.IsFinite(point.Y))) data.Bar = null;

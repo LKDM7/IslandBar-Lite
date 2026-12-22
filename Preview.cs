@@ -40,7 +40,7 @@ static class Trial
         clean = new EventWaitHandle(false,EventResetMode.ManualReset,GuardEvent(current.Id,current.StartTime.ToUniversalTime().Ticks));
         using var child = Process.Start(new ProcessStartInfo(Environment.ProcessPath)
         {
-            ArgumentList = { "--guardian", current.Id.ToString(), current.StartTime.ToUniversalTime().Ticks.ToString() },
+            ArgumentList = { "--guardian", current.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), current.StartTime.ToUniversalTime().Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture) },
             UseShellExecute = false,
             CreateNoWindow = true
         });

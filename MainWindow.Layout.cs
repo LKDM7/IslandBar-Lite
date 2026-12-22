@@ -20,11 +20,10 @@ public partial class MainWindow
         var quiet = Quiet;
         var badge = notes.Count > 0 && !quiet;
         Badge.Visibility = badge ? Visibility.Visible : Visibility.Collapsed;
-        Roll(BadgeText, notes.Sum(n => n.Count).ToString(), !expanded && badge);
+        Roll(BadgeText, notes.Sum(n => n.Count).ToString(System.Globalization.CultureInfo.CurrentCulture), !expanded && badge);
         Empty.Visibility = Empty.Text != "" ? Visibility.Visible : Visibility.Collapsed; // texte seulement si l'accès est refusé
-        var settingsOpen = SettingsMenu.Visibility == Visibility.Visible;
-        NotesHeader.Text = settingsOpen ? Strings.Settings : quiet ? Strings.NotificationsQuiet : Strings.Notifications;
-        NotesHeader.Foreground = (Brush)FindResource(quiet && !settingsOpen ? "QuietBlue" : "Dim");
+        NotesHeader.Text = quiet ? Strings.NotificationsQuiet : Strings.Notifications;
+        NotesHeader.Foreground = (Brush)FindResource(quiet ? "QuietBlue" : "Dim");
         MiniCover.Visibility = Bars.Visibility = playing ? Visibility.Visible : Visibility.Collapsed;
         MiniTitle.Visibility = playing && !upright ? Visibility.Visible : Visibility.Collapsed; // debout, le titre ne tient pas
 
@@ -56,7 +55,7 @@ public partial class MainWindow
             {
                 // Dans la Lite, conserver la place des notifications même pendant la création d'un profil.
                 ProfilePanel.Measure(new Size(384,double.PositiveInfinity));
-                MixScroll.MaxHeight = Math.Clamp(256 - ProfilePanel.DesiredSize.Height, 90, 216);
+                MixScroll.MaxHeight = Math.Clamp(218 - ProfilePanel.DesiredSize.Height, 90, 216);
             }
             Expanded.Measure(infinite);
             (next, width, height) = (Expanded, Expanded.DesiredSize.Width, Expanded.DesiredSize.Height);

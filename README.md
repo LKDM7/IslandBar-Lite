@@ -8,6 +8,10 @@ Une barre minimale façon Dynamic Island pour Windows 11. Elle reste invisible t
 
 **[⬇ Télécharger IslandBar-Lite-Setup.exe](https://github.com/LKDM7/IslandBar-Lite/releases/latest/download/IslandBar-Lite-Setup.exe)**
 
+## 1.10.0 · Étagère et Bloc-notes
+
+Glisse des fichiers sur la barre, ouvre tes captures Windows ou écris une liste à cocher. Dans **Réglages → Modules**, tu peux masquer chaque onglet et retrouver la disposition précédente en désactivant les deux. [Voir les nouveautés et les correctifs](releases/v1.10.0.md).
+
 ## 1.9.0 · Lecteur et barre compacte
 
 Clique dans un espace libre en haut du panneau pour le réduire. La barre accompagne les changements de titre et de pochette. La progression suit la vitesse de lecture et les transitions des notifications et des réglages sont plus fluides.
@@ -34,6 +38,9 @@ Dans **Réglages → Apparence et raccourcis**, choisis une teinte ou la couleur
 
 ## Ce qu'elle fait
 
+- **Étagère**. Dépose des fichiers ou dossiers sur la barre et glisse-les ensuite vers une autre application. Seuls leurs chemins sont enregistrés dans `shelf.txt` (48 éléments au maximum). Les 30 dernières captures du dossier Windows apparaissent en dessous. Un clic ouvre une capture dans ton application par défaut.
+- **Bloc-notes**. Écris une note ou une liste à cocher. Le texte est enregistré automatiquement dans `notes.txt`.
+- **Réglages › Modules**. Active ou masque chaque onglet séparément. Les données restent dans `%APPDATA%\IslandBar` et sont partagées avec la version complète. Les interrupteurs sont propres à Lite.
 - **Musique :** titre, pochette, égaliseur animé, lecture/pause, piste précédente et suivante. La barre de progression est cliquable, si le lecteur l'accepte, et prend la couleur de la pochette comme l'égaliseur. Au survol, les barres de lecture et de volume montrent la valeur visée avant le clic. Elle suit tout lecteur qui publie ses contrôles média à Windows, comme un navigateur. Un clic sur la pochette ramène le lecteur au premier plan et, dans un navigateur, sélectionne l'onglet qui joue.
 - **Notifications :** toutes les applications par défaut (Discord, WhatsApp, Teams, mails...). Les réglages permettent de retirer celles qu'on ne veut pas voir. Auteur, message et image s'affichent 5 secondes. Le nombre de notifications non lues reste visible sur la barre. Plusieurs messages de la même personne tiennent sur une seule ligne, par exemple « Alice (3) ». Effacée ou ouverte depuis l'île, une notification quitte aussi le centre de notifications de Windows. Ouvrir soi-même l'application la marque comme lue, sauf si elle est arrivée pendant que l'application était déjà devant toi.
 - **Notifications depuis tes scripts :** `IslandBar.exe --notify "Build terminé"` affiche ton propre message. Voir [Notifications depuis un script](#notifications-depuis-un-script).
@@ -55,12 +62,13 @@ Dans **Réglages → Apparence et raccourcis**, choisis une teinte ou la couleur
 
 | Touche | Action |
 |---|---|
+| `Tab` / `Maj + Tab` | Onglet suivant / précédent |
 | `Espace` | Lecture / pause |
 | `←` `→` | Piste précédente / suivante |
 | `↑` `↓` | Volume de l'application, par pas de 5 % |
 | `S` | Dérouler la liste des sorties audio |
-| `Entrée` | Ouvrir la notification la plus récente |
-| `Suppr` | Effacer les notifications |
+| `Entrée` | Ouvrir la notification la plus récente depuis l’accueil |
+| `Suppr` | Effacer les notifications depuis l’accueil |
 | `Échap` | Fermer le panneau |
 
 Quand la barre est visible, un clic l'ouvre aussi. L'engrenage du panneau, ou un clic droit sur la barre, ouvre les réglages du Studio, des notifications et du système. Une application y apparaît dès sa première notification. Tous ces choix restent enregistrés.
@@ -143,6 +151,8 @@ Discord réserve cette API aux testeurs d'une application non approuvée. Elle r
 
 ## Confidentialité
 
+- Les notes sont stockées en texte brut dans `%APPDATA%\IslandBar\notes.txt` et les chemins des éléments épinglés dans `shelf.txt`, jusqu’à modification ou suppression. Masquer un module conserve ces données. Les vignettes des captures restent en mémoire pendant la session. IslandBar ne transmet ni les notes ni les captures à GitHub ou à Discord.
+
 - Seuls deux services sont contactés : `discord.com`, pour obtenir et renouveler le jeton de connexion, et GitHub, pour chercher les mises à jour toutes les 6 heures et les télécharger. Aucune notification ni aucun nom d'application ne leur est envoyé.
 - Une mise à jour n'est installée qu'après un clic, et seulement si son empreinte SHA-256 correspond à celle publiée sur GitHub.
 - IslandBar Lite n'ouvre jamais le micro ni la caméra : elle demande seulement à Windows quelles applications les utilisent. Elle ne reçoit ni son ni image, et n'enregistre rien de cet usage.
@@ -156,7 +166,7 @@ Discord réserve cette API aux testeurs d'une application non approuvée. Elle r
 
 - Chrome n'a qu'un volume pour tous ses onglets, donc le réglage les touche tous.
 - La ligne de volume n'apparaît pas si l'application en lecture n'est pas reconnue, ce qui peut arriver avec Firefox ou certaines applications du Microsoft Store.
-- La barre reste invisible par-dessus les jeux en plein écran exclusif. En fenêtré sans bordure, elle s'affiche.
+- La barre ne recouvre pas le plein écran exclusif. Pendant la lecture musicale, elle peut repasser devant un jeu en mode fenêtré, avec ou sans bordures.
 - Il n'est pas possible de répondre à un message depuis la barre.
 - La toute première notification d'une application s'affiche aussi dans Windows : IslandBar Lite ne coupe sa bannière qu'à partir de là.
 - Si IslandBar Lite plante ou est arrêtée de force, les bannières Windows restent coupées jusqu'au prochain lancement suivi d'un « Quitter ».

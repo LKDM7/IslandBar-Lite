@@ -8,6 +8,10 @@ A minimal Dynamic Island style bar for Windows 11. It stays invisible until ther
 
 **[⬇ Download IslandBar-Lite-Setup.exe](https://github.com/LKDM7/IslandBar-Lite/releases/latest/download/IslandBar-Lite-Setup.exe)**
 
+## 1.10.0 · Shelf and Notepad
+
+Drop files on the bar, open Windows screenshots or write a checklist. Hide either tab in **Settings → Modules** or turn both off to restore the previous layout. [Release notes in French](releases/v1.10.0.md).
+
 ## 1.9.0 · Player and compact bar
 
 Click an empty area at the top of the panel to collapse it. The bar animates changes to titles and cover art. Progress follows playback speed, and notifications and settings have smoother transitions.
@@ -34,6 +38,9 @@ Open **Settings → Appearance and shortcuts** to choose a tint, follow the albu
 
 ## What it does
 
+- **Shelf**. Drop files or folders onto the bar and drag them into other apps. Only the paths are saved in `shelf.txt` (up to 48 items). The shelf also shows the 30 latest screenshots from your Windows screenshots folder. Click one to open it in your default viewer.
+- **Notepad**. Write notes and checklists. Text is saved automatically in `notes.txt`.
+- **Settings › Modules**. Switch either tab on or off. Files in `%APPDATA%\IslandBar` are shared with the full version and kept when a tab is hidden. Module switches apply to Lite only.
 - **Music:** title, cover art, animated equalizer, play/pause, previous and next track. The progress bar is clickable if the player allows it, and takes the color of the cover art, like the equalizer. On hover, the progress and volume bars preview the value before you click. It follows any player that publishes its media controls to Windows, such as a browser. Clicking the cover art brings the player to the front and, in a browser, selects the tab that is playing.
 - **Notifications:** every app by default (Discord, WhatsApp, Teams, mail...). The settings let you remove the ones you don't want. Author, message and image stay on screen for 5 seconds. The number of unread notifications stays visible on the bar. Several messages from the same person fit on one line, for example "Alice (3)". Cleared or opened from the island, a notification also leaves the Windows notification center. Opening the app yourself marks it as read, unless it arrived while the app was already in front of you.
 - **Notifications from your scripts:** `IslandBar.exe --notify "Build finished"` shows your own message. See [Notifications from a script](#notifications-from-a-script).
@@ -55,12 +62,13 @@ Open **Settings → Appearance and shortcuts** to choose a tint, follow the albu
 
 | Key | Action |
 |---|---|
+| `Tab` / `Shift + Tab` | Next / previous tab |
 | `Space` | Play / pause |
 | `←` `→` | Previous / next track |
 | `↑` `↓` | App volume, in 5% steps |
 | `S` | Open the list of audio outputs |
-| `Enter` | Open the latest notification |
-| `Delete` | Clear notifications |
+| `Enter` | Open the latest notification from Home |
+| `Delete` | Clear notifications from Home |
 | `Esc` | Close the panel |
 
 When the bar is visible, a click opens it too. The gear in the panel, or a right click on the bar, opens Studio, notification and system settings. An app appears there after its first notification. All these choices are saved.
@@ -143,6 +151,8 @@ Discord restricts this API to the testers of an unapproved application. It stays
 
 ## Privacy
 
+- Notes are stored in plain text in `%APPDATA%\IslandBar\notes.txt` and pinned paths in `shelf.txt` until you edit or remove them. Hiding a tab keeps its data. Screenshot thumbnails stay in memory during the session. IslandBar does not send notes or screenshots to GitHub or Discord.
+
 - Only two services are contacted: `discord.com`, to get and renew the connection token, and GitHub, to look for updates every 6 hours and download them. No notification and no app name is sent to them.
 - An update is only installed after a click, and only if its SHA-256 hash matches the one published on GitHub.
 - IslandBar Lite never opens the microphone or the camera: it only asks Windows which apps are using them. It receives neither sound nor image, and records nothing about this use.
@@ -156,7 +166,7 @@ Discord restricts this API to the testers of an unapproved application. It stays
 
 - Chrome has a single volume for all its tabs, so the slider affects them all.
 - The volume row doesn't appear if the playing app isn't recognized, which can happen with Firefox or some Microsoft Store apps.
-- The bar stays invisible over exclusive full-screen games. In borderless windowed mode, it shows.
+- The bar cannot cover exclusive full-screen games. While music is playing, it can return above a windowed game with or without borders.
 - You can't reply to a message from the bar.
 - An app's very first notification also shows in Windows: IslandBar Lite only turns its banner off from then on.
 - If IslandBar Lite crashes or is force-stopped, Windows banners stay off until the next launch followed by a "Quit".

@@ -153,7 +153,7 @@ static class AppVolume
         var key = new PropertyKey { Format = new("A45C254E-DF1C-4EFD-8020-67D146A850E0"), Id = 14 }; // PKEY_Device_FriendlyName
         store.GetValue(ref key, out var value);
         try { return Marshal.PtrToStringUni(value.Text); }
-        finally { PropVariantClear(ref value); }
+        finally { _ = PropVariantClear(ref value); }
     }
 
     // Le volume et le compteur sont deux faces de la même session.

@@ -308,12 +308,12 @@ public partial class MainWindow
         }
     }
 
-    static BitmapImage Decode(Stream stream)
+    static BitmapImage Decode(Stream stream, int width = 128)
     {
         var image = new BitmapImage();
         image.BeginInit();
         image.CacheOption = BitmapCacheOption.OnLoad;
-        image.DecodePixelWidth = 128; // le double de la plus grande pochette affichée : une image 720p prendrait 3,7 Mo
+        image.DecodePixelWidth = width;
         image.StreamSource = stream;
         image.EndInit();
         image.Freeze();

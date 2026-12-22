@@ -1,5 +1,5 @@
 using System.IO;
-using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using Windows.UI.Notifications;
 using Windows.UI.Notifications.Management;
 
@@ -14,7 +14,7 @@ public partial class MainWindow
         catch (Exception ex) { Log(ex); return null; }
     }
 
-    ImageSource LoadAvatar(uint notificationId)
+    BitmapImage LoadAvatar(uint notificationId)
     {
         try { return LoadImage(Avatars.PathFor(notificationId)); }
         catch (Exception ex)
@@ -25,7 +25,7 @@ public partial class MainWindow
     }
 
     // Image absente ou abîmée : la pastille garde l'initiale, et l'écoute des scripts continue.
-    ImageSource LoadImage(string path)
+    BitmapImage LoadImage(string path)
     {
         if (path == null) return null;
         try

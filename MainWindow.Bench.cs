@@ -63,6 +63,202 @@ public partial class MainWindow
             SetAccent(NoArt);
             TimeRow.Visibility = Visibility.Collapsed;
             expanded = true;
+            if (Environment.GetCommandLineArgs().Contains("--windowed-test"))
+            {
+                expanded = false;
+                playing = true;
+                MiniTitle.Text = "Musique";
+                settings.Tiny = false;
+                settings.Frost = false;
+                Apply();
+                await Task.Delay(650);
+                var bar = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+                if (hidden || WindowOver(Pill) != bar) throw new InvalidOperationException("Barre initiale");
+                var other = new Window
+                {
+                    ShowInTaskbar = false, ShowActivated = false, Topmost = true,
+                    WindowStyle = WindowStyle.None, Left = Left - 80, Top = Top - 80, Width = Width + 160, Height = Height + 160
+                };
+                try
+                {
+                    other.Show();
+                    await Task.Delay(150);
+                    var handle = new System.Windows.Interop.WindowInteropHelper(other).Handle;
+                    var focus = GetForegroundWindow();
+                    if (hidden || WindowOver(Pill) != handle) throw new InvalidOperationException("Recouvrement non reproduit");
+                    Write("Musique active, barre recouverte");
+                    if (RestoreMusicLayer(handle, QUNS_RUNNING_D3D_FULL_SCREEN) || RestoreMusicLayer(handle, QUNS_PRESENTATION_MODE))
+                        throw new InvalidOperationException("Plein écran exclusif ou présentation");
+                    if (!RestoreMusicLayer(handle, QUNS_BUSY) || WindowOver(Pill) != bar ||
+                        GetForegroundWindow() != focus || RestoreMusicLayer(handle, QUNS_BUSY))
+                        throw new InvalidOperationException("Retour de la barre sans activation");
+                    if (other.Left != Left - 80 || other.Top != Top - 80) throw new InvalidOperationException("Déplacement");
+                    Write("Fenêtré sans bordures OK");
+                    other.Hide();
+                    other.WindowStyle = WindowStyle.SingleBorderWindow;
+                    other.Show();
+                    await Task.Delay(150);
+                    if (WindowOver(Pill) != handle || !RestoreMusicLayer(handle, 5) || WindowOver(Pill) != bar)
+                        throw new InvalidOperationException("Fenêtre avec bordures");
+                    Write("Fenêtré avec bordures OK");
+                    playing = false;
+                    Apply();
+                    if (RestoreMusicLayer(handle, 5)) throw new InvalidOperationException("Musique arrêtée");
+                    Write("Windowed OK");
+                }
+                finally { other.Close(); }
+                return;
+            }
+            if (Environment.GetCommandLineArgs().Contains("--lite-modules-test"))
+            {
+                if (!Trial.Test) throw new InvalidOperationException("Profil de test requis");
+                var folder = ShotFolder();
+                var file = Path.Combine(folder, "Accueil.png");
+                var docs = Path.Combine(folder, "Documents");
+                await Snapshot("lite-home");
+                if (ModuleChoices.Items.Count != 2 || !HomeButton.IsChecked.Value) throw new InvalidOperationException("Accueil");
+                var extra = Path.Combine(folder, "Bloc-notes.png");
+                ShowTab(ShelfTab);
+                await Snapshot("lite-no-folder", 450);
+                if (shotWatcher != null || !shotDelay.IsEnabled || ShotFolderButton.IsVisible) throw new InvalidOperationException("Attente du dossier");
+                Directory.CreateDirectory(docs);
+                File.Copy(Path.Combine(AppContext.BaseDirectory, "lite-home.png"), file, true);
+                for (int i = 0; i < 80 && ShotList.Items.Count != 1; i++) await Task.Delay(60);
+                if (shotWatcher == null || ShotList.Items.Count != 1 || !ShotFolderButton.IsVisible) throw new InvalidOperationException("Première capture");
+                void Choose(int row) => ((Choice)ModuleChoices.Items[row]).Pick();
+                ShowTab(MemoTab);
+                MemoBox.Clear();
+                await Snapshot("lite-memo-empty", 450);
+                MemoBox.Text = "Préparer la présentation";
+                MemoBox.CaretIndex = MemoBox.Text.Length;
+                ListClick(null, null);
+                await Snapshot("lite-memo");
+                if (!MemoTab.IsVisible || LiteMusic.IsVisible || NotesSection.IsVisible || !MemoBox.Text.StartsWith("☐ ", StringComparison.Ordinal))
+                    throw new InvalidOperationException("Bloc-notes");
+                Directory.CreateDirectory(Path.GetDirectoryName(Memo.FilePath));
+                using (File.Open(Memo.FilePath + ".tmp", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
+                {
+                    SaveMemo();
+                    if (!memoSave.IsEnabled || !MemoWarning.IsVisible) throw new InvalidOperationException("Échec non signalé");
+                    await Snapshot("lite-locked", 450);
+                }
+                for (var i = 0; i < 110 && memoSave.IsEnabled; i++) await Task.Delay(60);
+                if (memoSave.IsEnabled || MemoWarning.IsVisible || Memo.Load(Memo.FilePath) != MemoBox.Text)
+                    throw new InvalidOperationException("Nouvelle tentative d’écriture");
+                Shelve([file, docs, file]);
+                await Snapshot("lite-shelf", 950);
+                if (Memo.Load(Memo.FilePath) != MemoBox.Text || memoSave.IsEnabled || !ShelfTab.IsVisible ||
+                    ShelfList.Items.Count != 2 || ShotList.Items.Count != 1 || ((Shot)ShotList.Items[0]).Thumb == null ||
+                    Pill.Height > Height) throw new InvalidOperationException("Étagère");
+                File.Copy(Path.Combine(AppContext.BaseDirectory, "lite-memo.png"), extra);
+                for (var i = 0; i < 50 && ShotList.Items.Count != 2; i++) await Task.Delay(60);
+                if (shotWatcher == null || ShotList.Items.Count != 2) throw new InvalidOperationException("Nouvelle capture");
+                ShotClear(null, null);
+                if (pendingClear == null) throw new InvalidOperationException("Confirmation absente");
+                Unfold(SettingsMenu);
+                if (pendingClear != null || !File.Exists(extra) || shotDelay.IsEnabled) throw new InvalidOperationException("Confirmation non annulée");
+                ModulesHeader.IsChecked = true;
+                await Snapshot("lite-modules");
+                Choose(0);
+                await Snapshot("lite-one");
+                if (ShelfButton.IsVisible || !MemoButton.IsVisible || page != LiteMusic || shotWatcher != null || !ModuleChoices.IsVisible)
+                    throw new InvalidOperationException("Désactivation de l’étagère");
+                Choose(1);
+                Unfold(null);
+                ShowTab(ShelfTab);
+                ShowTab(MemoTab);
+                Shelve([docs]);
+                await Snapshot("lite-disabled");
+                if (!LiteMusic.IsVisible || !NotesSection.IsVisible || shelf.First() != file || ShelfButton.IsVisible || MemoButton.IsVisible ||
+                    !GearButton.IsVisible || LiteHeader.IsVisible)
+                    throw new InvalidOperationException("Modules masqués");
+                GearClick(null, null);
+                if (!SettingsMenu.IsVisible || !GearButton.IsVisible) throw new InvalidOperationException("Retour aux réglages");
+                Choose(1);
+                Choose(0);
+                ShowTab(MemoTab);
+                if (!MemoTab.IsVisible || MemoBox.Text != Memo.Load(Memo.FilePath)) throw new InvalidOperationException("Notes perdues");
+                ShowTab(ShelfTab);
+                await Task.Delay(350);
+                if (!ShelfTab.IsVisible || ShelfList.Items.Count != 2 || !File.Exists(file) || !Directory.Exists(docs))
+                    throw new InvalidOperationException("Fichiers manquants");
+                ShelfClear(null, null);
+                await Snapshot("lite-empty");
+                if (!File.Exists(file) || !Directory.Exists(docs) || ShelfList.Items.Count != 0)
+                    throw new InvalidOperationException("Retrait de l’étagère");
+                Write("Lite modules OK");
+                return;
+            }
+            if (Environment.GetCommandLineArgs().Contains("--quiet-test"))
+            {
+                settings.Quiet = false;
+                settings.QuietFullscreen = true;
+                Unfold(SettingsMenu);
+                QuietHeader.IsChecked = true;
+                async Task PickMode(int row, bool always, bool fullscreen, string label, string snapshot)
+                {
+                    ((Choice)QuietList.Items[row]).Pick();
+                    await Snapshot(snapshot, 450);
+                    if (!QuietList.IsVisible || ((Choice)QuietList.Items[0]).On != always ||
+                        ((Choice)QuietList.Items[1]).On != fullscreen || !Equals(QuietHeader.Tag, label) ||
+                        settings.Quiet != always || settings.QuietFullscreen != fullscreen)
+                        throw new InvalidOperationException(snapshot);
+                }
+                await PickMode(0, true, false, Strings.Always, "quiet-always");
+                await PickMode(1, false, true, Strings.InFullScreen, "quiet-fullscreen");
+                await PickMode(1, false, false, Strings.Off, "quiet-off");
+                await PickMode(0, true, false, Strings.Always, "quiet-on");
+                await PickMode(0, false, false, Strings.Off, "quiet-off-again");
+                Write("Quiet OK");
+                return;
+            }
+            if (Environment.GetCommandLineArgs().Contains("--viseur-test"))
+            {
+                // Utiliser le vrai handle sans activer Viseur ni toucher à la demande en préparation.
+                nint popup = 0;
+                foreach (var proc in Process.GetProcessesByName("Viseur"))
+                    using (proc) if (proc.MainWindowHandle != 0) popup = proc.MainWindowHandle;
+                if (popup == 0) throw new InvalidOperationException("Ouvrir la fenêtre rapide Viseur pour ce test");
+                Unfold(SettingsMenu);
+                StudioHeader.IsChecked = true;
+                await Snapshot("viseur-open", 450);
+                var other = new Window();
+                var handle = new System.Windows.Interop.WindowInteropHelper(other).EnsureHandle();
+                try
+                {
+                    CheckCaptureFocus(0, 1000);
+                    CheckCaptureFocus(popup, 1090);
+                    if (!expanded || !captureFocus.IsEnabled || viseurWindow != popup)
+                        throw new InvalidOperationException("Focus Viseur");
+                    // Simuler le masquage de la fenêtre rapide avec un handle invisible.
+                    viseurWindow = handle;
+                    CheckCaptureFocus(handle, 1270);
+                    CheckCaptureFocus(0, 1450);
+                    CheckCaptureFocus(popup, 1540);
+                    CheckCaptureFocus(popup, 8500);
+                    if (!expanded || !SettingsMenu.IsVisible || StudioHeader.IsChecked != true || shown != Expanded)
+                        throw new InvalidOperationException("Panneau refermé pendant la sélection");
+                    CheckCaptureFocus(handle, 8600);
+                    if (expanded || captureFocus.IsEnabled || viseurPid != 0)
+                        throw new InvalidOperationException("Fermeture sur une autre application");
+                    expanded = true;
+                    CheckCaptureFocus(popup, 9000);
+                    viseurWindow = handle;
+                    CheckCaptureFocus(handle, 10400);
+                    if (expanded || captureFocus.IsEnabled) throw new InvalidOperationException("Fin du délai de capture");
+                    expanded = true;
+                    CheckCaptureFocus(0, 11000);
+                    CheckCaptureFocus(0, 11300);
+                    if (expanded || captureFocus.IsEnabled) throw new InvalidOperationException("Focus inconnu");
+                    expanded = true;
+                    CheckCaptureFocus(popup, 12000);
+                    Collapse(false);
+                    if (expanded || captureFocus.IsEnabled) throw new InvalidOperationException("Fermeture manuelle");
+                    Write("Viseur OK");
+                }
+                finally { other.Close(); }
+                return;
+            }
             await Snapshot("home");
             if (Environment.GetCommandLineArgs().Contains("--screens"))
             {

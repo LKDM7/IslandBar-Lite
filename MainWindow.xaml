@@ -251,6 +251,47 @@
             </DataTemplate.Triggers>
         </DataTemplate>
 
+        <Style x:Key="Tab" TargetType="RadioButton" BasedOn="{StaticResource ButtonMotion}">
+            <Setter Property="Padding" Value="9,6"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Foreground" Value="{StaticResource Dim}"/>
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Grid>
+                            <Border x:Name="B" Background="Transparent" CornerRadius="10"/>
+                            <Border x:Name="Lifted" IsHitTestVisible="False" Visibility="Hidden" Background="#FA24282F"
+                                    BorderBrush="{DynamicResource Tint}" BorderThickness="1" CornerRadius="10"/>
+                            <Border x:Name="Feedback" IsHitTestVisible="False" Background="White" Opacity="0" CornerRadius="10"/>
+                            <ContentPresenter x:Name="Face" Margin="{TemplateBinding Padding}"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="B" Property="Background" Value="{Binding Background, RelativeSource={RelativeSource TemplatedParent}}"/>
+                                <Setter Property="Foreground" Value="White"/>
+                            </Trigger>
+                            <Trigger Property="Panel.ZIndex" Value="1">
+                                <Setter TargetName="Lifted" Property="Visibility" Value="Visible"/>
+                                <Setter Property="Foreground" Value="White"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Icône d'onglet : prend la couleur de l'onglet, plus claire quand il est choisi. -->
+        <Style x:Key="TabIcon" TargetType="Path">
+            <Setter Property="Width" Value="15"/>
+            <Setter Property="Height" Value="15"/>
+            <Setter Property="Stretch" Value="Uniform"/>
+            <Setter Property="Fill" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"/>
+        </Style>
+
         <Style x:Key="Icon" TargetType="Button" BasedOn="{StaticResource Flat}">
             <Setter Property="Width" Value="38"/>
             <Setter Property="Height" Value="38"/>
@@ -352,7 +393,8 @@
             Width="96" Height="28" CornerRadius="14" Background="Black" Opacity="0"
             BorderBrush="#26FFFFFF" BorderThickness="0.5" MouseLeftButtonUp="PillClick" MouseRightButtonUp="PillRightClick"
             PreviewMouseLeftButtonDown="PillPress" MouseMove="PillDrag" LostMouseCapture="PillDropped"
-            MouseEnter="PillHover" MouseLeave="PillHover">
+            MouseEnter="PillHover" MouseLeave="PillHover"
+            AllowDrop="True" PreviewDragEnter="ShelfDragOver" PreviewDragOver="ShelfDragOver" PreviewDrop="ShelfDrop">
         <Grid>
             <!-- Barre minimale -->
             <StackPanel x:Name="Compact" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="6,0,11,0">
@@ -389,8 +431,36 @@
 
             <!-- Panneau ouvert avec le raccourci -->
             <StackPanel x:Name="Expanded" Width="420" VerticalAlignment="Top" HorizontalAlignment="Center" Opacity="0" IsHitTestVisible="False">
+                <DockPanel x:Name="LiteHeader" Margin="12,11,14,0">
+                    <Button x:Name="GearButton" DockPanel.Dock="Right" Style="{StaticResource Flat}" Click="GearClick" Width="26" Height="26"
+                            ToolTip="{x:Static local:Strings.Settings}" AutomationProperties.Name="{x:Static local:Strings.Settings}">
+                        <Path Fill="{StaticResource Dim}" Stretch="Uniform" Width="15"
+                              Data="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/>
+                    </Button>
+                    <TextBlock x:Name="LiteSettingsTitle" Text="{x:Static local:Strings.Settings}" Margin="6,0,0,0" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{StaticResource Dim}" Visibility="Collapsed"/>
+                    <StackPanel Orientation="Horizontal" x:Name="LiteTabs">
+                        <RadioButton x:Name="HomeButton" Style="{StaticResource Tab}" Click="LiteTabClick" Background="#2AFFFFFF" AutomationProperties.Name="{x:Static local:Strings.Home}">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Style="{StaticResource TabIcon}" Data="M3 10.5 12 3l9 7.5V21h-6v-7H9v7H3z"/>
+                                <TextBlock Margin="6,0,0,0" Text="{x:Static local:Strings.Home}"/>
+                            </StackPanel>
+                        </RadioButton>
+                        <RadioButton x:Name="ShelfButton" Style="{StaticResource Tab}" Click="LiteTabClick" Background="#2AFFFFFF" AutomationProperties.Name="{x:Static local:Strings.ShelfTab}">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Style="{StaticResource TabIcon}" Data="M19 3H4.99C3.89 3 3 3.9 3 5l.01 14c0 1.1.89 2 1.99 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 12h-4c0 1.66-1.35 3-3 3s-3-1.34-3-3H4.99V5H19v10z"/>
+                                <TextBlock Margin="6,0,0,0" Text="{x:Static local:Strings.ShelfTab}"/>
+                            </StackPanel>
+                        </RadioButton>
+                        <RadioButton x:Name="MemoButton" Style="{StaticResource Tab}" Click="LiteTabClick" Background="#2AFFFFFF" AutomationProperties.Name="{x:Static local:Strings.MemoTab}">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Style="{StaticResource TabIcon}" Data="M3 18h12v-2H3v2zM3 6v2h18V6H3zm0 7h18v-2H3v2z"/>
+                                <TextBlock Margin="6,0,0,0" Text="{x:Static local:Strings.MemoTab}"/>
+                            </StackPanel>
+                        </RadioButton>
+                    </StackPanel>
+                </DockPanel>
                 <StackPanel x:Name="LiteMusic">
-                <Grid Margin="18,18,14,0">
+                <Grid Margin="18,12,14,0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition/>
@@ -529,16 +599,6 @@
                 <Rectangle Height="0.5" Fill="#2EFFFFFF" Margin="18,12,18,0"/>
                 </StackPanel>
 
-                <DockPanel Margin="18,9,12,3">
-                    <Button x:Name="GearButton" DockPanel.Dock="Right" Style="{StaticResource Flat}" Click="GearClick" Width="26" Height="26"
-                            ToolTip="{x:Static local:Strings.Settings}" AutomationProperties.Name="{x:Static local:Strings.Settings}">
-                        <Path Fill="{StaticResource Dim}" Stretch="Uniform" Width="15"
-                              Data="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/>
-                    </Button>
-                    <Button x:Name="ClearButton" DockPanel.Dock="Right" Style="{StaticResource Flat}" Click="ClearNotes" Padding="10,3" Foreground="{StaticResource Dim}" Content="{x:Static local:Strings.Clear}"/>
-                    <TextBlock x:Name="NotesHeader" Text="{x:Static local:Strings.Notifications}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Tint}" HorizontalAlignment="Left" VerticalAlignment="Center"/>
-                </DockPanel>
-
                 <ScrollViewer x:Name="SettingsScroll" MaxHeight="660" VerticalScrollBarVisibility="Hidden" Focusable="False" Visibility="{Binding Visibility, ElementName=SettingsMenu}">
                 <StackPanel x:Name="SettingsMenu" Visibility="Collapsed" Margin="0,4,0,14">
                     <TextBlock Style="{StaticResource Group}" Text="IslandBar   /   Studio" Foreground="{DynamicResource Tint}"/>
@@ -546,6 +606,13 @@
                         <StackPanel>
                             <ToggleButton x:Name="StudioHeader" Style="{StaticResource Section}" Content="{x:Static local:Strings.Studio}" Click="SectionClick"/>
                             <StackPanel x:Name="StudioPanel" Margin="14,4,14,12" Visibility="Collapsed" ClipToBounds="True"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Card}" Margin="12,5,12,0">
+                        <StackPanel>
+                            <ToggleButton x:Name="ModulesHeader" Style="{StaticResource Section}" Content="Modules" Click="SectionClick"/>
+                            <ItemsControl x:Name="ModuleChoices" ItemTemplate="{StaticResource SwitchRow}" Focusable="False"
+                                          Visibility="Collapsed" ClipToBounds="True"/>
                         </StackPanel>
                     </Border>
                     <TextBlock Style="{StaticResource Group}" Text="{x:Static local:Strings.GroupNotifications}"/>
@@ -596,7 +663,139 @@
                 </StackPanel>
 
                 </ScrollViewer>
+                <!-- Onglet Notes : enregistré une seconde après la dernière frappe, et à la fermeture du panneau -->
+                <StackPanel x:Name="MemoTab" Margin="18,12,18,0" Visibility="Collapsed">
+                    <Border Background="#14FFFFFF" CornerRadius="12" Padding="8,8,4,8">
+                        <!-- Une ligne qui commence par ☐ ou ☑ est une case : un clic dessus la coche, Entrée en crée une autre. Voir ListEnter -->
+                        <Grid>
+                        <TextBox x:Name="MemoBox" AutomationProperties.Name="{x:Static local:Strings.MemoTab}" Height="280" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Hidden"
+                                 Background="Transparent" BorderThickness="0" Foreground="White" CaretBrush="White" FontSize="13"
+                                 FontFamily="Segoe UI Variable Text, Segoe UI, Segoe UI Symbol"
+                                 PreviewKeyDown="MemoKey" PreviewMouseLeftButtonUp="MemoClick"/>
+                            <TextBlock IsHitTestVisible="False" Text="{x:Static local:Strings.EmptyMemo}" FontSize="13" Foreground="{StaticResource Dim}" Margin="3,1,0,0">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Text, ElementName=MemoBox}" Value="">
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Grid>
+                    </Border>
+                    <TextBlock x:Name="MemoWarning" Visibility="Collapsed" TextWrapping="Wrap" Foreground="#FFFFBD8E"
+                               FontSize="12" Margin="6,6" Text="{x:Static local:Strings.MemoNotSaved}"/>
+                    <DockPanel Margin="0,6,0,0">
+                        <Button x:Name="CopyButton" DockPanel.Dock="Right" Style="{StaticResource Flat}" Click="CopyMemo" Padding="10,3"
+                                Foreground="{StaticResource Dim}" Content="{x:Static local:Strings.CopyAll}"/>
+                        <Button HorizontalAlignment="Left" Style="{StaticResource Flat}" Click="ListClick" Padding="10,3"
+                                Foreground="{StaticResource Dim}" Content="{x:Static local:Strings.Checklist}" ToolTip="{x:Static local:Strings.ChecklistHint}"/>
+                    </DockPanel>
+                </StackPanel>
+
+                <!-- Onglet Étagère : des fichiers posés là pour les glisser ailleurs (seuls leurs chemins sont gardés, voir MainWindow.Shelf),
+                     puis les dernières captures de Windows, relues à chaque affichage (voir MainWindow.Shots).
+                     Une seule liste qui défile ; les actions de chaque partie sont dans son titre. -->
+                <StackPanel x:Name="ShelfTab" Margin="0,4,0,4" Visibility="Collapsed">
+                    <ScrollViewer x:Name="FilePanel" MaxHeight="384" VerticalScrollBarVisibility="Hidden" Focusable="False">
+                        <StackPanel>
+                            <DockPanel Margin="25,4,12,4">
+                                <StackPanel x:Name="ShelfActions" DockPanel.Dock="Right" Orientation="Horizontal">
+                                    <!-- Se glisse, ne se clique pas : il emporte tous les fichiers de l'étagère -->
+                                    <Border Background="Transparent" CornerRadius="19" Padding="10,3" Cursor="SizeAll" ToolTip="{x:Static local:Strings.DragAllHint}"
+                                            PreviewMouseLeftButtonDown="ShelfPress" MouseMove="ShelfDrag">
+                                        <TextBlock Text="{x:Static local:Strings.DragAll}" Foreground="{StaticResource Dim}"/>
+                                    </Border>
+                                    <Button Style="{StaticResource Flat}" Click="ShelfClear" Padding="10,3"
+                                            Foreground="{StaticResource Dim}" Content="{x:Static local:Strings.RemoveAll}"/>
+                                </StackPanel>
+                                <TextBlock Style="{StaticResource Group}" Text="{x:Static local:Strings.ShelfGroup}" Margin="0" VerticalAlignment="Center"/>
+                            </DockPanel>
+                            <ItemsControl x:Name="ShelfList" Focusable="False" Margin="16,0">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel/>
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid x:Name="Tile" Width="80" Height="86" Margin="2" Background="Transparent" Cursor="Hand" ToolTip="{Binding Hint}"
+                                              PreviewMouseLeftButtonDown="ShelfPress" MouseMove="ShelfDrag" MouseLeftButtonUp="ShelfClick" MouseRightButtonUp="ShelfReveal">
+                                            <Border x:Name="Back" CornerRadius="10" Background="#14FFFFFF"/>
+                                            <StackPanel Margin="4,9,4,4">
+                                                <Image Source="{Binding Icon}" Height="44" Stretch="Uniform" StretchDirection="DownOnly"/>
+                                                <TextBlock Text="{Binding Name}" FontSize="11" TextAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,7,0,0"/>
+                                            </StackPanel>
+                                            <Button x:Name="RemoveButton" Style="{StaticResource Flat}" Width="20" Height="20" Margin="2" Background="#99000000"
+                                                    HorizontalAlignment="Right" VerticalAlignment="Top" Visibility="Hidden" Click="ShelfRemove" ToolTip="{x:Static local:Strings.Remove}">
+                                                <Path Data="M6 6l12 12M18 6L6 18" Stroke="White" StrokeThickness="2.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Stretch="Uniform" Width="7"/>
+                                            </Button>
+                                        </Grid>
+                                        <DataTemplate.Triggers>
+                                            <Trigger SourceName="Tile" Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="RemoveButton" Property="Visibility" Value="Visible"/>
+                                                <Setter TargetName="Back" Property="Background" Value="#22FFFFFF"/>
+                                            </Trigger>
+                                        </DataTemplate.Triggers>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock x:Name="NoShelfText" Style="{StaticResource Status}" Text="{x:Static local:Strings.NoShelf}" Margin="25,0,25,2"/>
+
+                            <DockPanel Margin="25,10,12,4">
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                    <!-- Deux clics : le premier demande confirmation sur le bouton même, voir ShotClear -->
+                                    <Button x:Name="ShotClearButton" Style="{StaticResource Flat}" Click="ShotClear" Padding="10,3"
+                                            Foreground="{StaticResource Dim}" Content="{x:Static local:Strings.DeleteAllShots}"/>
+                                    <Button x:Name="ShotFolderButton" Style="{StaticResource Flat}" Click="ShotFolderClick" Padding="10,3"
+                                            Foreground="{StaticResource Dim}" Content="{x:Static local:Strings.ShotFolder}"/>
+                                </StackPanel>
+                                <TextBlock Style="{StaticResource Group}" Text="{x:Static local:Strings.ShotGroup}" Margin="0" VerticalAlignment="Center"/>
+                            </DockPanel>
+                            <ItemsControl x:Name="ShotList" Focusable="False" Margin="16,0">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel/>
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <!-- Clic : ouvrir ; glisser : le fichier part vers une autre appli (Discord...), comme une tuile de l'étagère -->
+                                        <Grid x:Name="Tile" Width="122" Height="69" Margin="2" Cursor="Hand" Background="Transparent" ToolTip="{Binding Name}"
+                                              PreviewMouseLeftButtonDown="ShelfPress" MouseMove="ShelfDrag" MouseLeftButtonUp="ShotClick">
+                                            <Border CornerRadius="8" Background="#14FFFFFF"/>
+                                            <Border CornerRadius="8">
+                                                <Border.Background>
+                                                    <ImageBrush ImageSource="{Binding Thumb}" Stretch="UniformToFill"/>
+                                                </Border.Background>
+                                            </Border>
+                                            <!-- La même croix que sur une tuile de l'étagère ; ici le fichier part à la corbeille, voir ShotRemove -->
+                                            <Button x:Name="RemoveButton" Style="{StaticResource Flat}" Width="20" Height="20" Margin="2" Background="#99000000"
+                                                    HorizontalAlignment="Right" VerticalAlignment="Top" Visibility="Hidden" Click="ShotRemove" ToolTip="{x:Static local:Strings.DeleteShot}">
+                                                <Path Data="M6 6l12 12M18 6L6 18" Stroke="White" StrokeThickness="2.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Stretch="Uniform" Width="7"/>
+                                            </Button>
+                                        </Grid>
+                                        <DataTemplate.Triggers>
+                                            <Trigger SourceName="Tile" Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="RemoveButton" Property="Visibility" Value="Visible"/>
+                                            </Trigger>
+                                        </DataTemplate.Triggers>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock x:Name="NoShotText" Style="{StaticResource Status}" Text="{x:Static local:Strings.NoShots}" Margin="25,0,25,2" Visibility="Collapsed"/>
+                        </StackPanel>
+                    </ScrollViewer>
+                </StackPanel>
+
                 <StackPanel x:Name="NotesSection">
+                    <DockPanel x:Name="LiteNotesHeader" Margin="18,9,12,3">
+                        <Button x:Name="ClearButton" DockPanel.Dock="Right" Style="{StaticResource Flat}" Click="ClearNotes" Padding="10,3" Foreground="{StaticResource Dim}" Content="{x:Static local:Strings.Clear}"/>
+                        <TextBlock x:Name="NotesHeader" Text="{x:Static local:Strings.Notifications}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Tint}" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                    </DockPanel>
 
                     <TextBlock x:Name="NoAlerts" Foreground="{StaticResource Dim}" FontSize="12" Margin="18,6,18,10" Visibility="Collapsed"/>
                     <TextBlock x:Name="Empty" Visibility="Collapsed" FontSize="13" Foreground="{StaticResource Faint}" Margin="18,6,18,8" TextWrapping="Wrap"/>

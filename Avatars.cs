@@ -10,9 +10,9 @@ static class Avatars
     const string Sqlite = "winsqlite3.dll";
     const int SQLITE_OK = 0, SQLITE_ROW = 100, SQLITE_OPEN_READONLY = 1;
 
-    [DllImport(Sqlite)] static extern int sqlite3_open_v2([MarshalAs(UnmanagedType.LPUTF8Str)] string file, out nint db, int flags, nint vfs);
+    [DllImport(Sqlite, ExactSpelling = true, BestFitMapping = false, ThrowOnUnmappableChar = true)] static extern int sqlite3_open_v2([MarshalAs(UnmanagedType.LPUTF8Str)] string file, out nint db, int flags, nint vfs);
     [DllImport(Sqlite)] static extern int sqlite3_close(nint db);
-    [DllImport(Sqlite)] static extern int sqlite3_prepare_v2(nint db, [MarshalAs(UnmanagedType.LPUTF8Str)] string sql, int length, out nint statement, nint tail);
+    [DllImport(Sqlite, ExactSpelling = true, BestFitMapping = false, ThrowOnUnmappableChar = true)] static extern int sqlite3_prepare_v2(nint db, [MarshalAs(UnmanagedType.LPUTF8Str)] string sql, int length, out nint statement, nint tail);
     [DllImport(Sqlite)] static extern int sqlite3_bind_int64(nint statement, int index, long value);
     [DllImport(Sqlite)] static extern int sqlite3_step(nint statement);
     [DllImport(Sqlite)] static extern nint sqlite3_column_text(nint statement, int column);
@@ -30,7 +30,7 @@ static class Avatars
     {
         if (sqlite3_open_v2(Database, out var db, SQLITE_OPEN_READONLY, 0) != SQLITE_OK)
         {
-            sqlite3_close(db);
+            _ = sqlite3_close(db);
             return null;
         }
         try
@@ -41,9 +41,9 @@ static class Avatars
                 if (sqlite3_bind_int64(statement, 1, id) != SQLITE_OK) return null;
                 return sqlite3_step(statement) == SQLITE_ROW ? Marshal.PtrToStringUTF8(sqlite3_column_text(statement, 0)) : null;
             }
-            finally { sqlite3_finalize(statement); }
+            finally { _ = sqlite3_finalize(statement); }
         }
-        finally { sqlite3_close(db); }
+        finally { _ = sqlite3_close(db); }
     }
 
     public static string PathIn(string payload)

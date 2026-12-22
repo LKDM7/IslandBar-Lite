@@ -30,6 +30,7 @@ public record Note(string Title, string Body, DateTime When)
     public string AppId { get; init; } = ""; // vide : message de l'île elle-même
     public string AppName { get; init; } = "IslandBar Lite";
     public int Count { get; init; } = 1; // messages regroupés sur cette ligne
+    public Action Open { get; init; } // action associée à une bulle locale
     public uint[] Ids { get; init; } = []; // notifications Windows regroupées sur cette ligne, voir Dismiss
     public Release Update { get; init; }
     public string Stamp => $"{AppName} · {When:HH:mm}";
@@ -39,7 +40,7 @@ public record Note(string Title, string Body, DateTime When)
     public bool SameChat(Note other) => AppId != "" && AppId == other.AppId && Title == other.Title;
 
     public static Note From(IReadOnlyList<string> texts, DateTime when, string app = "Discord") =>
-        new(texts.FirstOrDefault() ?? app, string.Join(" ", texts.Skip(1)).ReplaceLineEndings(" "), when) { AppName = app };
+        new(texts.Count == 0 ? app : texts[0] ?? app, string.Join(" ", texts.Skip(1)).ReplaceLineEndings(" "), when) { AppName = app };
 
     // "com.squirrel.Discord.Discord" ou "5319275A.WhatsAppDesktop_xxx!App" : le processus est un morceau de l'identifiant,
     // ou le début d'un morceau jusqu'à une majuscule (WhatsApp|Desktop). Pas plus large : « Code » n'est pas « Codex ».
@@ -91,7 +92,7 @@ public partial class MainWindow : Window
     readonly Settings settings = Settings.Load();
     readonly SolidColorBrush accent = new(Colors.White);
     readonly ScaleTransform[] barScales;
-    readonly DispatcherTimer wave, hold;
+    readonly DispatcherTimer wave, hold, memoSave;
 
     GlobalSystemMediaTransportControlsSessionManager media;
     Session session;
@@ -137,10 +138,18 @@ public partial class MainWindow : Window
             if (ProgressTrack.IsVisible) ShowProgress();
             else { CancelSeek(); StopProgress(); }
         };
+        captureFocus.Tick += CaptureFocusTick;
+        Activated += (_, _) => StopCaptureFocus();
         foreach (System.Windows.Shapes.Shape bar in Bars.Children) bar.Fill = accent;
         barScales = Bars.Children.Cast<UIElement>().Select(bar => (ScaleTransform)(bar.RenderTransform = new ScaleTransform(1, .35))).ToArray();
         wave = new DispatcherTimer(TimeSpan.FromSeconds(1.0 / BarFps), DispatcherPriority.Render, (_, _) => Wave(), Dispatcher) { IsEnabled = false };
         hold = new DispatcherTimer(TimeSpan.FromMilliseconds(HoldMs), DispatcherPriority.Input, (_, _) => Lift(), Dispatcher) { IsEnabled = false };
+        memoSave = new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, _) => SaveMemo(), Dispatcher) { IsEnabled = false };
+        if (Enabled(nameof(MemoTab))) LoadMemo();
+        if (Enabled(nameof(ShelfTab))) LoadShelf();
+        page = LiteMusic;
+        shotDelay.Tick += ReloadShots;
+        UpdateModules();
         BuildProfiles();
         Studio();
         Paint();
@@ -180,6 +189,8 @@ public partial class MainWindow : Window
         var scale = Scale(monitors);
         var screen = Chosen(monitors);
         SettingsScroll.MaxHeight=Math.Clamp((screen.Bottom-screen.Top)/scale-158,250,Math.Min(650,Height-64));
+        FilePanel.MaxHeight = Math.Clamp((screen.Bottom - screen.Top) / scale - 106, 170, 384);
+        MemoBox.Height = Math.Clamp(FilePanel.MaxHeight - 60, 110, 280);
         var up = false;
         docked = settings.Side != Side.None && settings.Bar != null;
         if (docked) (Left, Top, anchor, room) = Monitors.Docked(screen, settings.Bar.Value.Y, new(Width, Height), settings.Side == Side.Right, scale);
@@ -289,6 +300,8 @@ public partial class MainWindow : Window
         ForgetVolumes(); // un flux a pu s'ouvrir ou se fermer depuis la dernière fois
         RefreshVolume();
         RefreshOutput();
+        if (page == ShelfTab) ShowShelf();
+        if (page == MemoTab) MemoBox.Focus();
         Apply();
         MusicMoved(now: false);
         Poll(); // le temps du morceau n'est pas tenu à jour panneau fermé, voir ShowProgress
@@ -300,6 +313,8 @@ public partial class MainWindow : Window
         expanded = false;
         CancelSeek();
         StopProgress();
+        StopCaptureFocus();
+        if (memoSave.IsEnabled) SaveMemo();
         SetNoActivate(true);
         if (restoreFocus) Player.Front(previousWindow);
         Unfold(null);
@@ -313,7 +328,10 @@ public partial class MainWindow : Window
         SetWindowLongPtrW(hwnd, GWL_EXSTYLE, on ? style | WS_EX_NOACTIVATE : style & ~(nint)WS_EX_NOACTIVATE);
     }
 
-    void OnDeactivated(object sender, EventArgs e) => Collapse(restoreFocus: false);
+    void OnDeactivated(object sender, EventArgs e)
+    {
+        if (CanTrackCaptureFocus()) CheckCaptureFocus(GetForegroundWindow(), Environment.TickCount64);
+    }
 
     void PillHover(object sender, MouseEventArgs e) => Apply(); // le nom de l'appli qui écoute s'affiche au survol
 
@@ -352,12 +370,9 @@ public partial class MainWindow : Window
         Apply();
     }
 
-    // Dans les réglages, la rangée de l'engrenage remplace le lecteur en haut du panneau.
-    bool OnHeaderBackground(MouseButtonEventArgs e)
-    {
-        FrameworkElement header = LiteMusic.IsVisible ? BigArt : GearButton;
-        return e.OriginalSource == Pill && e.GetPosition(header).Y < header.ActualHeight;
-    }
+    bool OnHeaderBackground(MouseButtonEventArgs e) =>
+        e.OriginalSource == Pill && e.GetPosition(LiteHeader.IsVisible ? LiteHeader : BigArt).Y <
+            (LiteHeader.IsVisible ? LiteHeader.ActualHeight : BigArt.ActualHeight);
 
     // --- Déplacement : clic maintenu sur la barre, ou sur le fond du panneau ---
 
@@ -422,6 +437,12 @@ public partial class MainWindow : Window
         if (Keyboard.FocusedElement is Slider && e.Key is Key.Left or Key.Right or Key.Up or Key.Down) return;
         if (Keyboard.FocusedElement is TextBox && e.Key is not (Key.Escape or Key.Tab)) return;
         if (MixTab.IsVisible && e.Key is Key.Enter or Key.Delete) return;
+        if (e.Key == Key.Tab && !SettingsMenu.IsVisible && Keyboard.Modifiers is ModifierKeys.None or ModifierKeys.Shift)
+        {
+            NextLiteTab();
+            e.Handled = true;
+            return;
+        }
         switch (CommandFor(e.Key))
         {
             case Key.Escape: Collapse(restoreFocus: true); break;
@@ -431,8 +452,8 @@ public partial class MainWindow : Window
             case Key.Up: SetVolume(VolumeLevel.Level + VolumeStep); break;
             case Key.Down: SetVolume(VolumeLevel.Level - VolumeStep); break;
             case Key.S: OutputClick(null, null); break;
-            case Key.Enter when !SettingsMenu.IsVisible: OpenNote(notes.FirstOrDefault()); break; // réglages ouverts : la liste est cachée
-            case Key.Delete when !SettingsMenu.IsVisible: ClearNotes(null, null); break;
+            case Key.Enter when NotesSection.IsVisible: OpenNote(notes.FirstOrDefault()); break; // réglages ouverts : la liste est cachée
+            case Key.Delete when NotesSection.IsVisible: ClearNotes(null, null); break;
             default: return;
         }
         e.Handled = true;
@@ -455,6 +476,9 @@ public partial class MainWindow : Window
         shuttingDown=true;
         CompositionTarget.Rendering -= Step;
         RemoveGlass();
+        StopCaptureFocus();
+        StopShelf();
+        if (memoSave.IsEnabled) SaveMemo();
         base.OnClosed(e);
         if (Trial.Test) return;
         try { settings.SetBanners(show:true); Trial.CleanExit(); }
@@ -473,12 +497,10 @@ public partial class MainWindow : Window
         SettingsMenu.Visibility = settingsOpen ? Visibility.Visible : Visibility.Collapsed;
         recording=false;
         if (settingsOpen) { SettingsScroll.ScrollToTop(); ResetKeyLabels(); }
-        LiteMusic.Visibility = VisibleIf(!settingsOpen);
+        ShowLitePage(settingsOpen);
         if (open == MixTab) OpenFrom(MixTab, MixButton);
-        if (!settingsOpen) StudioHeader.IsChecked = QuietHeader.IsChecked = ScreenHeader.IsChecked = AppsHeader.IsChecked = false;
-        // Les réglages prennent la place des notifications ; l'en-tête devient « Réglages », voir Apply.
-        NotesSection.Visibility = ClearButton.Visibility = settingsOpen ? Visibility.Collapsed : Visibility.Visible;
-        MixTab.Visibility = open == MixTab ? Visibility.Visible : Visibility.Collapsed;
+        if (!settingsOpen) ModulesHeader.IsChecked = StudioHeader.IsChecked = QuietHeader.IsChecked = ScreenHeader.IsChecked = AppsHeader.IsChecked = false;
+        MixTab.Visibility = VisibleIf(open == MixTab);
         GearButton.Background = settingsOpen ? GearOpen : Brushes.Transparent;
         OutputChevron.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation(open == OutputMenu ? 180 : 0, Motion(180)));
         if (open == OutputMenu)
@@ -497,7 +519,7 @@ public partial class MainWindow : Window
     void SectionClick(object sender, RoutedEventArgs e)
     {
         ResetKeyLabels();
-        foreach (var section in new[] { QuietHeader, ScreenHeader, AppsHeader, StudioHeader })
+        foreach (var section in new[] { QuietHeader, ScreenHeader, AppsHeader, StudioHeader, ModulesHeader })
             if (section != sender) section.IsChecked = false;
         UpdateLayout(); // Apply mesure le panneau, et ces lignes sont trop profondes pour l'invalider seules
         Apply();
@@ -522,6 +544,23 @@ public partial class MainWindow : Window
     void ChoiceClick(object sender, RoutedEventArgs e) => ((Choice)((FrameworkElement)sender).DataContext).Pick();
 
     void GearClick(object sender, RoutedEventArgs e) => Unfold(SettingsMenu);
+
+    // Le premier lancement qui marche ; l'île se ferme pour laisser la place à l'appli.
+    bool Launch(params ProcessStartInfo[] tries)
+    {
+        Collapse(restoreFocus: false);
+        ToastClick.AllowSetForegroundWindow(ToastClick.ASFW_ANY); // sinon l'appli s'ouvre derrière les autres fenêtres
+        foreach (var start in tries)
+        {
+            try
+            {
+                Process.Start(start)?.Dispose();
+                return true;
+            }
+            catch (Win32Exception ex) { Log(ex); }
+        }
+        return false;
+    }
 
     void OutputClick(object sender, RoutedEventArgs e)
     {
@@ -586,6 +625,7 @@ public partial class MainWindow : Window
 
     void ToggleQuiet()
     {
+        settings.QuietFullscreen = false;
         settings.Quiet = !settings.Quiet;
         SaveSettings();
         Apply();
@@ -593,6 +633,7 @@ public partial class MainWindow : Window
 
     void ToggleQuietFullscreen()
     {
+        settings.Quiet = false;
         settings.QuietFullscreen = !settings.QuietFullscreen;
         SaveSettings();
         Apply();
@@ -622,6 +663,7 @@ public partial class MainWindow : Window
             if (expanded && !VolumeTrack.IsMouseCaptured) RefreshVolume();
             if (toast != null && DateTime.Now > toastUntil) toast = null;
             Apply();
+            CheckMusicLayer();
         }
         finally { polling = false; } // sinon une erreur arrêterait la boucle pour de bon
     }
@@ -739,7 +781,7 @@ public partial class MainWindow : Window
     ImageSource logo;
     ImageSource Logo => logo ??= RoundLogo();
 
-    static ImageSource RoundLogo()
+    static RenderTargetBitmap RoundLogo()
     {
         var visual = new DrawingVisual();
         RenderOptions.SetBitmapScalingMode(visual, BitmapScalingMode.HighQuality);
@@ -767,6 +809,7 @@ public partial class MainWindow : Window
     {
         if (note == null) return; // liste vide, ou clic entre deux lignes
         Collapse(restoreFocus: false);
+        if (note.Open != null) { note.Open(); return; }
         if (note.Update != null)
         {
             InstallUpdate(note);

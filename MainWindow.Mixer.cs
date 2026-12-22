@@ -76,7 +76,7 @@ public partial class MainWindow
 
     // L'icône de l'Explorateur pour un fichier, un dossier ou un exe ; null si Windows n'en donne pas.
     // Aussi hors du fil de l'interface : l'image rendue est gelée.
-    static ImageSource FileIcon(string path)
+    static BitmapSource FileIcon(string path)
     {
         var info = new ShellFileInfo();
         if (SHGetFileInfoW(path, 0, ref info, (uint)Marshal.SizeOf<ShellFileInfo>(), SHGFI_ICON | SHGFI_LARGEICON) == 0 || info.Icon == 0) return null;

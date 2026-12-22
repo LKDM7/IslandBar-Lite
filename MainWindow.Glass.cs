@@ -61,6 +61,53 @@ public partial class MainWindow
         return !(Pill.Clip?.FillContains(point) ?? new Rect(Pill.RenderSize).Contains(point));
     }
 
+    [DllImport("user32")] static extern nint WindowFromPoint(System.Drawing.Point point);
+    [DllImport("user32")] static extern nint GetAncestor(nint window, uint flags);
+    const uint GA_ROOT = 2, SWP_NOSIZE = 1, SWP_NOMOVE = 2, SWP_NOACTIVATE = 0x10, SWP_NOOWNERZORDER = 0x200;
+    static readonly nint HWND_TOPMOST = -1;
+    const int WS_EX_TOPMOST = 8;
+
+    static nint WindowOver(FrameworkElement face)
+    {
+        if (!face.IsVisible || face.ActualWidth < 1 || face.ActualHeight < 1) return 0;
+        var center = face.PointToScreen(new Point(face.ActualWidth / 2, face.ActualHeight / 2));
+        var hit = WindowFromPoint(new System.Drawing.Point((int)Math.Round(center.X), (int)Math.Round(center.Y)));
+        return hit == 0 ? 0 : GetAncestor(hit, GA_ROOT);
+    }
+
+    // Un jeu fenêtré peut passer devant une autre fenêtre « toujours visible ».
+    // Ne corriger que le recouvrement réel, sans activer l'île ni déplacer le jeu.
+    bool RestoreMusicLayer(nint front, int state)
+    {
+        if (front == 0 || state is QUNS_RUNNING_D3D_FULL_SCREEN or QUNS_PRESENTATION_MODE ||
+            shuttingDown || hidden || !playing || expanded || toast != null || !IsVisible || Pill.IsMouseCaptured) return false;
+        var bar = new WindowInteropHelper(this).Handle;
+        if (front == bar || (GetWindowLongPtrW(front, GWL_EXSTYLE) & (WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE)) != 0) return false;
+        const uint flags = SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE | SWP_NOOWNERZORDER;
+        bool RaiseIfCovered(nint hwnd, FrameworkElement face)
+        {
+            if (WindowOver(face) != front || GetWindowThreadProcessId(front, out var pid) == 0 || IsViseur(pid)) return false;
+            return SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, flags);
+        }
+        var raised = RaiseIfCovered(bar, Pill);
+        if (raised && glass != 0) Glass();
+        foreach (var copy in mirrors)
+            if (copy.Content is FrameworkElement face)
+                raised |= RaiseIfCovered(new WindowInteropHelper(copy).Handle, face);
+        return raised;
+    }
+
+    void CheckMusicLayer()
+    {
+        if (Trial.Test || !playing || expanded || hidden || toast != null || shuttingDown) return;
+        var front = GetForegroundWindow();
+        if (front == 0 || GetWindowThreadProcessId(front, out var pid) == 0 || pid == Environment.ProcessId) return;
+        // La grande majorité des fenêtres restent derrière l'île, sans test de recouvrement.
+        if ((GetWindowLongPtrW(front, GWL_EXSTYLE) & WS_EX_TOPMOST) == 0 &&
+            (GetWindowLongPtrW(new WindowInteropHelper(this).Handle, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0) return;
+        if (SHQueryUserNotificationState(out var state) == 0) RestoreMusicLayer(front, state);
+    }
+
     void RemoveGlass()
     {
         if (glass != 0) DestroyWindow(glass);

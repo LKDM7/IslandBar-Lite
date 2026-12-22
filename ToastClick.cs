@@ -40,6 +40,6 @@ static class ToastClick
         var key = new AppVolume.PropertyKey { Format = new("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3"), Id = 26 }; // PKEY_AppUserModel_ToastActivatorCLSID
         store.GetValue(ref key, out var value);
         try { return (value.Type & 0xFFFF) == VT_CLSID ? Marshal.PtrToStructure<Guid>(value.Text) : null; }
-        finally { AppVolume.PropVariantClear(ref value); }
+        finally { _ = AppVolume.PropVariantClear(ref value); }
     }
 }

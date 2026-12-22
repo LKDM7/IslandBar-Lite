@@ -54,8 +54,15 @@ static class Tests
             && JsonSerializer.Deserialize<Settings>(JsonSerializer.Serialize(new Settings { Quiet = true })).Quiet
             && !JsonSerializer.Deserialize<Settings>("{\"Apps\":{}}").Quiet
             && Settings.Parse("{\"Apps\":{}}").QuietFullscreen // fichier d'avant le réglage : comportement inchangé
+            && Settings.Parse("""{"Quiet":true,"QuietFullscreen":true}""") is { Quiet: true, QuietFullscreen: false }
+            && Settings.Parse("""{"Quiet":true}""") is { Quiet: true, QuietFullscreen: false }
             && !Settings.Parse(JsonSerializer.Serialize(new Settings { QuietFullscreen = false })).QuietFullscreen
             && MixRow.Loudness(1) == 1 && MixRow.Loudness(0) == 0 && MixRow.Loudness(.0005) == 0 && Math.Abs(MixRow.Loudness(.0316) - .5) < .001 // mixeur : −30 dB à mi-jauge
+            && MemoRoundTrip()
+            && ShotsListed()
+            && Settings.Parse("{}") is { LiteMemo: true, LiteShelf: true }
+            && Settings.Parse(JsonSerializer.Serialize(new Settings { LiteMemo = false })) is { LiteMemo: false, LiteShelf: true }
+            && Settings.Parse(JsonSerializer.Serialize(new Settings { LiteShelf = false })) is { LiteMemo: true, LiteShelf: false }
             && MainWindow.Clock(TimeSpan.FromSeconds(3725)) == "62:05"
             && Avatars.PathIn(@"<toast><visual><binding><image placement='appLogoOverride' src='C:\Temp/a.png' /></binding></visual></toast>") == @"C:\Temp\a.png"
             && Avatars.PathIn("<toast><visual><binding><image src='file:///C:/Temp/a.png' /></binding></visual></toast>") == @"C:\Temp\a.png"
@@ -69,6 +76,20 @@ static class Tests
             && Avatars.Local("C:/Temp/a.png") == @"C:\Temp\a.png"
             && Avatars.Local(@"\\pirate\share\a.png") == null
             && Avatars.Local(null) == null
+            && Memo.ListToggle("abc", 1) == (0, 0, "☐ ")
+            && Memo.ListToggle("x\r\n☐ abc", 5) == (3, 2, "")
+            && Memo.ListToggle("☑ fait", 0) == (0, 2, "")
+            && Memo.ListEnter("☐ lait", 6) == (6, 0, "\r\n☐ ")
+            && Memo.ListEnter("☑ lait", 4) == (4, 0, "\r\n☐ ") // coupe la ligne au curseur, la suite part sur une case vide
+            && Memo.ListEnter("☐ ", 2) == (0, 2, "") // case vide : fin de la liste
+            && Memo.ListEnter("a\n☐ \nb", 4) == (2, 2, "")
+            && Memo.ListEnter("☐ lait", 1) == null
+            && Memo.ListEnter("texte", 5) == null
+            && Memo.Tick("☐ lait", 0) == (0, 1, "☑")
+            && Memo.Tick("a\n☑ b", 2) == (2, 1, "☐")
+            && Memo.Tick("a ☐ b", 2) == null
+            && Memo.Tick("☐ lait", -1) == null
+            && Memo.Tick("", 0) == null
             && ScriptNotes.Read("\0Build fini") == ("Build fini", null)
             && ScriptNotes.Read(@"C:\a.png" + "\0Build\nfini ") == ("Build fini", @"C:\a.png")
             && ScriptNotes.Read("ancien format") == ("ancien format", null)
@@ -146,6 +167,11 @@ static class Tests
             && Math.Abs(MainWindow.BarScale(0, 0) - .35) < 1e-9
             && Math.Abs(MainWindow.BarScale(.3, 0) - 1) < 1e-9
             && Math.Abs(MainWindow.BarScale(.45, 0) - .675) < 1e-9
+            // Étagère : les nouveaux devant dans leur ordre, sans double (casse ignorée), 48 au plus.
+            && MainWindow.Stack([], ["", "relatif", "https://example.org", "C:\\bad\nname", @"C:\d", @"c:\D"]) is [@"C:\d"]
+            && MainWindow.Stack([@"C:\a", @"C:\b"], [@"c:\B", @"C:\d", @"C:\d"]) is [@"c:\B", @"C:\d", @"C:\a"]
+            && MainWindow.Stack([], Enumerable.Range(0, 60).Select(i => $@"C:\{i}").ToArray()) is { Count: 48 } full && full[0] == @"C:\0"
+            && MainWindow.ShelfName(@"D:\") == @"D:\" && MainWindow.ShelfName(@"C:\x\Projet\") == "Projet" && MainWindow.ShelfName(@"C:\x\a.txt") == "a.txt"
             && Math.Abs(MainWindow.BarScale(.72, 2) - .675) < 1e-9; // 3e barre : un aller dure .48 s
         Console.WriteLine(ok ? "Tests OK" : "Tests KO");
         return ok ? 0 : 1;
@@ -205,6 +231,39 @@ static class Tests
             || writes != 1 || row.Level != .25 || !row.Muted || other.Level != .7 || !other.Muted) return false;
         return restored.AudioProfiles["jeu"]["RADIO"] == new MixLevel(.25f, true)
             && Settings.Parse("""{"AudioProfiles":{"X":{"bad":{"Level":3},"other":null}}}""").AudioProfiles.Count == 0;
+    }
+
+    // Les captures les plus récentes d'abord, sans les autres fichiers ; un dossier absent n'en donne aucune.
+    static bool ShotsListed()
+    {
+        var dir = System.IO.Directory.CreateTempSubdirectory().FullName;
+        try
+        {
+            foreach (var (name, minutes) in new[] { ("a.png", 3), ("b.JPG", 1), ("c.txt", 0), ("d.jpeg", 2) })
+            {
+                var file = System.IO.Path.Combine(dir, name);
+                System.IO.File.WriteAllText(file, "");
+                System.IO.File.SetLastWriteTimeUtc(file, DateTime.UtcNow.AddMinutes(-minutes));
+            }
+            return MainWindow.RecentShots(dir, 5).Select(f => f.Name).SequenceEqual(["b.JPG", "d.jpeg", "a.png"])
+                && MainWindow.RecentShots(dir, 1).Single().Name == "b.JPG"
+                && MainWindow.RecentShots(System.IO.Path.Combine(dir, "absent"), 5).Count == 0;
+        }
+        finally { System.IO.Directory.Delete(dir, true); }
+    }
+
+    // Dossier jetable : le vrai notes.txt n'est jamais touché.
+    static bool MemoRoundTrip()
+    {
+        var path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"islandbar-selftest-{Environment.ProcessId}", "notes.txt");
+        try
+        {
+            var empty = Memo.Load(path) == "";
+            Memo.Save(path, "première\nligne é");
+            Memo.Save(path, "remplacée");
+            return empty && Memo.Load(path) == "remplacée" && !System.IO.File.Exists(path + ".tmp");
+        }
+        finally { System.IO.Directory.Delete(System.IO.Path.GetDirectoryName(path), recursive: true); }
     }
 
     // Fichier verrouillé (antivirus, sauvegarde) : les défauts servent, mais Save ne doit pas écraser les vrais réglages.

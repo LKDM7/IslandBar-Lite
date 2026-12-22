@@ -19,7 +19,7 @@ public partial class MainWindow
     string replacing;
     long replaceUntil;
 
-    TextBox PanelInput(string hint, int limit)
+    static TextBox PanelInput(string hint, int limit)
     {
         var box = new TextBox
         {

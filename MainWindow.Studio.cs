@@ -50,7 +50,7 @@ public partial class MainWindow
     }
     bool recording;
     int bindingId;
-    uint defaultKey => Trial.Isolated && !Trial.Test ? 0x49u : MapVirtualKeyW(ScanCodeSquare, MAPVK_VSC_TO_VK);
+    static uint defaultKey => Trial.Isolated && !Trial.Test ? 0x49u : MapVirtualKeyW(ScanCodeSquare, MAPVK_VSC_TO_VK);
     uint ActiveKey => settings.Shortcut == 0 ? defaultKey : settings.Shortcut;
     double Pace => !SystemParameters.ClientAreaAnimation ? 0 : settings.Motion switch { 0 => 0, 2 => .62, _ => 1 };
     TimeSpan Motion(double ms) => TimeSpan.FromMilliseconds(ms * Pace);
