@@ -20,7 +20,7 @@
     <img src="assets/demo/home-en.gif" width="460" alt="The volume rises from 32% to 72%. Playback pauses and resumes, then the bar collapses to show the current track and notification count.">
   </picture>
 </p>
-<p align="center"><em>IslandBar Lite 1.10.0 · All demos use sample data</em></p>
+<p align="center"><em>IslandBar Lite 1.10.1 · All demos use sample data</em></p>
 
 ## Install
 
@@ -28,7 +28,7 @@ Download [IslandBar-Lite-Setup.exe](https://github.com/LKDM7/IslandBar-Lite/rele
 
 Press **Ctrl + Alt** plus the key to the left of **1** to open or close the panel. Use **Tab** or **Shift + Tab** to switch tabs. On the compact bar, scroll to change the player volume or middle-click to pause and resume.
 
-Hide either tab under **Settings → Modules**. Turn both off to return to the compact layout with the player, mixer and notifications. [Release notes for 1.10.0 in French](releases/v1.10.0.md).
+Hide either tab under **Settings → Modules**. Turn both off to return to the compact layout with the player, mixer and notifications. [Release notes for 1.10.1 in French](releases/v1.10.1.md).
 
 ## Gather files on the Shelf
 
@@ -101,7 +101,7 @@ Island transitions follow elapsed time between frames and respect both the Windo
 - **Movable bar:** hold the click on the bar, or on the panel background, then drag it. Its position is kept, and in the lower half of the screen the panel opens upward. Dropped against the left or right edge, it stands upright (or stays horizontal with the "Horizontal bar on the sides" setting), and the bubble and the panel open inward, at the height where you dropped it. To put it back at the top center, drop it near that spot or pick its screen in the settings.
 - **Updates:** IslandBar Lite looks for new versions in the Releases and tells you with a notification. One click installs it and restarts it. To check right away: Settings › Check for updates.
 - **Out of the way:** with nothing to show, the bar is invisible and clicks go through it. It never takes the focus unless you open it.
-- **Languages:** the interface is in French if Windows is in French, in English otherwise.
+- **Languages** · IslandBar Lite checks the Windows display language at startup. All variants of French use the French interface. Other languages use English. Restart IslandBar Lite after a Windows display language change takes effect.
 
 </details>
 

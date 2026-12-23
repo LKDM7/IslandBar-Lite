@@ -5,7 +5,7 @@ namespace IslandBar;
 // Français si Windows est en français, anglais sinon. Deux langues seulement : pas besoin de fichiers de ressources.
 public static class Strings
 {
-    static readonly bool French = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "fr";
+    static bool French => CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "fr";
 
     internal static string T(string french, string english) => French ? french : english;
 
@@ -41,9 +41,6 @@ public static class Strings
     public static string MuteApp => T("Couper ou remettre le son", "Mute or unmute");
     public static string ShelfGroup => T("FICHIERS", "FILES");
     public static string ShotGroup => T("CAPTURES", "SCREENSHOTS");
-    public static string NoShelf => T(
-        "Glisse des fichiers sur l'île pour les garder sous la main, puis glisse-les où tu veux. Barre cachée : Ctrl + Alt + ² pendant le glisser l'ouvre.",
-        "Drag files onto the island to keep them at hand, then drag them wherever you want. Bar hidden: Ctrl + Alt + the key left of 1 opens it while dragging.");
     public static string Shelved(int count) => count > 1 ? T($"{count} fichiers sur l'étagère", $"{count} files on the shelf") : T("Sur l'étagère", "On the shelf");
     public static string ShelfItemHint => T("Clic : ouvrir · clic droit : afficher dans le dossier · glisser : déposer ailleurs", "Click: open · right-click: show in folder · drag: drop elsewhere");
     public static string DragAll => T("⠿ Tout glisser", "⠿ Drag all");
@@ -67,7 +64,7 @@ public static class Strings
     public static string ClickToInstall => T("Clique pour l'installer", "Click to install");
     public static string Downloading => T("Téléchargement en cours…", "Downloading…");
     public static string UpdateFailed => T("Mise à jour impossible", "Update failed");
-    public static string HotkeyTaken => T("Ctrl + Alt + ² est déjà pris (IslandBar Lite tourne peut-être déjà).", "Ctrl + Alt + the key left of 1 is already taken (IslandBar Lite may already be running).");
+    public static string HotkeyTaken => T("Raccourci indisponible. IslandBar Lite est peut-être déjà ouverte.", "Shortcut unavailable. IslandBar Lite may already be running.");
 
     public static string VersionAvailable(string version) => T($"Version {version} disponible", $"Version {version} available");
     public static string CheckUpdates => T("Rechercher une mise à jour", "Check for updates");

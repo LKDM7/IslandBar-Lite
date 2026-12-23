@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Media;
@@ -14,7 +15,7 @@ static class Tests
         var t = new DateTime(2026, 1, 1);
         var main = new Monitor(@"\\.\DISPLAY1", 0, 0, 2560, 1392, true);
         var side = new Monitor(@"\\.\DISPLAY2", -1920, 156, 1920, 1236, false);
-        var ok = MotionAndProfiles() && Note.From(["Alice (#general, Serveur)", "salut\nça va"], t) is { Title: "Alice (#general, Serveur)", Body: "salut ça va", Initial: "A" }
+        var ok = DisplayLanguage() && MotionAndProfiles() && Note.From(["Alice (#general, Serveur)", "salut\nça va"], t) is { Title: "Alice (#general, Serveur)", Body: "salut ça va", Initial: "A" }
             && Note.From([], t) is { Title: "Discord", Body: "", Initial: "D" }
             && Note.From(["😀 Bob"], t).Initial == "😀"
             && Note.From([""], t).Initial == ""
@@ -175,6 +176,38 @@ static class Tests
             && Math.Abs(MainWindow.BarScale(.72, 2) - .675) < 1e-9; // 3e barre : un aller dure .48 s
         Console.WriteLine(ok ? "Tests OK" : "Tests KO");
         return ok ? 0 : 1;
+    }
+
+    static bool DisplayLanguage()
+    {
+        var previous = CultureInfo.CurrentUICulture;
+        var region = CultureInfo.CurrentCulture;
+        var fr = CultureInfo.GetCultureInfo("fr-FR");
+        var en = CultureInfo.GetCultureInfo("en-US");
+        try
+        {
+            foreach (var tag in new[] { "fr-FR", "fr-CA", "fr-BE", "fr-CH", "en-US", "en-GB", "de-DE", "ja-JP" })
+            {
+                var french = tag.StartsWith("fr-", StringComparison.Ordinal);
+                var other = french ? en : fr;
+                CultureInfo.CurrentCulture = other;
+                var id = (ushort)CultureInfo.GetCultureInfo(tag).LCID;
+                CultureInfo.CurrentUICulture = Program.InterfaceCulture(id, other);
+                if (CultureInfo.CurrentCulture != other ||
+                    Strings.Home != (french ? "Accueil" : "Home") ||
+                    Strings.Settings != (french ? "Réglages" : "Settings") ||
+                    Strings.Percent(42) != (french ? "42 %" : "42%") ||
+                    Task.Run(() => Strings.MemoTab).Result != (french ? "Bloc-notes" : "Notepad"))
+                    throw new InvalidOperationException($"Langue incorrecte pour {tag}");
+            }
+            return Program.InterfaceCulture(0x1400, fr).Name == "fr-FR"
+                && Program.InterfaceCulture(0, CultureInfo.InvariantCulture).Name == "en-US";
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = previous;
+            CultureInfo.CurrentCulture = region;
+        }
     }
 
     static bool MotionAndProfiles()

@@ -743,7 +743,7 @@
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
-                            <TextBlock x:Name="NoShelfText" Style="{StaticResource Status}" Text="{x:Static local:Strings.NoShelf}" Margin="25,0,25,2"/>
+                            <TextBlock x:Name="NoShelfText" Style="{StaticResource Status}" Margin="25,0,25,2"/>
 
                             <DockPanel Margin="25,10,12,4">
                                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">

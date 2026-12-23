@@ -20,15 +20,15 @@
     <img src="assets/demo/home-fr.gif" width="460" alt="Le volume passe de 32 à 72 %. Le lecteur se met en pause puis reprend, et la barre se réduit au titre en cours et au nombre de notifications.">
   </picture>
 </p>
-<p align="center"><em>IslandBar Lite 1.10.0 · Démonstrations avec des données fictives</em></p>
+<p align="center"><em>IslandBar Lite 1.10.1 · Démonstrations avec des données fictives</em></p>
 
 ## Installation
 
 Télécharge [IslandBar-Lite-Setup.exe](https://github.com/LKDM7/IslandBar-Lite/releases/latest) depuis GitHub et lance-le sous **Windows 11 x64**. L’installateur inclut .NET et fonctionne sans droits administrateur. Il n’est pas signé. L’assistant propose de lancer la barre au démarrage de Windows.
 
-Appuie sur **Ctrl + Alt + ²** pour ouvrir ou fermer le panneau. La touche **²** se trouve à gauche du **1**. Utilise **Tab** ou **Maj + Tab** pour changer d’onglet. Sur la barre réduite, la molette règle le volume du lecteur et le clic central met la musique en pause ou la relance.
+Appuie sur **Ctrl + Alt** et la touche à gauche du **1** pour ouvrir ou fermer le panneau (**²** sur un clavier AZERTY français). Utilise **Tab** ou **Maj + Tab** pour changer d’onglet. Sur la barre réduite, la molette règle le volume du lecteur et le clic central met la musique en pause ou la relance.
 
-Dans **Réglages → Modules**, masque les onglets que tu n’utilises pas. Si tu désactives les deux, la barre retrouve sa disposition sans onglets. [Nouveautés de la version 1.10.0](releases/v1.10.0.md).
+Dans **Réglages → Modules**, masque les onglets que tu n’utilises pas. Si tu désactives les deux, la barre retrouve sa disposition sans onglets. [Nouveautés de la version 1.10.1](releases/v1.10.1.md).
 
 ## Rassembler des fichiers dans l’Étagère
 
@@ -101,7 +101,7 @@ L’animation de la barre suit le temps écoulé entre les images. Les transitio
 - **Barre déplaçable :** maintiens le clic sur la barre, ou sur le fond du panneau, puis fais-la glisser. Sa place est gardée, et dans la moitié basse de l'écran le panneau s'ouvre vers le haut. Posée contre le bord gauche ou droit, elle se met debout (ou reste horizontale avec le réglage « Barre horizontale sur les côtés »), et la bulle comme le panneau s'ouvrent vers l'intérieur, à la hauteur où tu l'as lâchée. Pour la remettre en haut au centre, repose-la près de cet endroit ou choisis son écran dans les réglages.
 - **Mises à jour :** IslandBar Lite cherche les nouvelles versions dans les Releases et le signale par une notification. Un clic l'installe et la relance. Pour chercher tout de suite : Réglages › Rechercher une mise à jour.
 - **Discrétion :** sans rien à afficher, la barre est invisible et les clics passent au travers. Elle ne vole jamais le focus, sauf quand tu l'ouvres.
-- **Langues :** l'interface est en français si Windows est en français, en anglais sinon.
+- **Langues** · À chaque démarrage, IslandBar Lite reprend la langue d’affichage de Windows. Toutes les variantes du français sont reconnues. Pour les autres langues, l’interface est en anglais. Après un changement de langue dans Windows, relance IslandBar Lite une fois le changement appliqué.
 
 </details>
 

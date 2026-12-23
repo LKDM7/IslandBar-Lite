@@ -1,12 +1,29 @@
-using System.Text.Json;
+using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
+using System.Windows.Markup;
 using System.Windows.Media;
 
 namespace IslandBar;
 
 static class Program
 {
+    [DllImport("kernel32")]
+    static extern ushort GetUserDefaultUILanguage();
+
+    internal static CultureInfo InterfaceCulture(ushort languageId, CultureInfo fallback)
+    {
+        // Windows peut renvoyer un identifiant sans nom de culture (pack de langue complémentaire).
+        var ui = fallback;
+        if (languageId is not (0 or 0x1400)) // LOCALE_CUSTOM_UI_DEFAULT
+        {
+            try { ui = CultureInfo.GetCultureInfo(languageId); }
+            catch (CultureNotFoundException) { }
+        }
+        return ui.TwoLetterISOLanguageName is "fr" or "en" ? ui : CultureInfo.GetCultureInfo("en-US");
+    }
+
     [STAThread]
     static int Main(string[] args)
     {
@@ -27,6 +44,12 @@ static class Program
             return Trial.Guard(owner, start);
         using var instance = new Mutex(true, @"Local\" + Trial.Profile + ".Main", out var first);
         if (!first) return 1;
+        // Avant les x:Static du XAML. Les formats régionaux de l'utilisateur restent inchangés.
+        var ui = InterfaceCulture(GetUserDefaultUILanguage(), CultureInfo.CurrentUICulture);
+        CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.CurrentUICulture = ui;
+        FrameworkElement.LanguageProperty.OverrideMetadata(typeof(FrameworkElement),
+            new FrameworkPropertyMetadata(XmlLanguage.GetLanguage(ui.IetfLanguageTag)));
+
         // Sans la carte graphique : 25 Mo de moins, et pas plus de CPU pour une fenêtre aussi petite.
         RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly;
         return new Application().Run(new MainWindow());

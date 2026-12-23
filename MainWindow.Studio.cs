@@ -67,7 +67,19 @@ public partial class MainWindow
         return true;
     }
 
-    string ShortcutName() => settings.Shortcut == 0 ? (Trial.Isolated && !Trial.Test ? "Ctrl + Alt + I" : "Ctrl + Alt + ²")
+    [DllImport("user32", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    static extern int GetKeyNameTextW(int param, System.Text.StringBuilder text, int size);
+
+    static string DefaultKeyName()
+    {
+        if (Trial.Isolated && !Trial.Test) return "I";
+        // Le même emplacement physique peut porter ², ` ou une autre touche selon le clavier.
+        var name = new System.Text.StringBuilder(64);
+        return GetKeyNameTextW((int)ScanCodeSquare << 16, name, name.Capacity) > 0
+            ? name.ToString() : T("touche à gauche du 1", "key left of 1");
+    }
+
+    string ShortcutName() => settings.Shortcut == 0 ? "Ctrl + Alt + " + DefaultKeyName()
         : $"{(ModifierKeys)settings.Mods}".Replace(", ", " + ") + " + " + KeyInterop.KeyFromVirtualKey((int)ActiveKey);
 
     void CaptureKey(KeyEventArgs e)
