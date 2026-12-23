@@ -1,42 +1,89 @@
-<img src="assets/logo/logo-256.png" alt="IslandBar Lite logo" width="96">
+<p align="center">
+  <img src="assets/logo/logo-256.png" width="76" alt="">
+</p>
 
-# IslandBar Lite
+<h1 align="center">IslandBar Lite</h1>
 
-**English** | [Français](README.md)
+<p align="center">
+  Control your music, find screenshots and check off tasks from the bar at the top of your Windows 11 desktop.
+</p>
 
-A minimal Dynamic Island style bar for Windows 11. It stays invisible until there is something to show, then appears at the top of the screen with your music, your notifications and the apps using your microphone or camera.
+<p align="center">
+  <a href="https://github.com/LKDM7/IslandBar-Lite/releases/latest/download/IslandBar-Lite-Setup.exe"><strong>Download for Windows x64</strong></a> ·
+  <a href="#shortcuts">Shortcuts</a> ·
+  <a href="README.md">Français</a>
+</p>
 
-**[⬇ Download IslandBar-Lite-Setup.exe](https://github.com/LKDM7/IslandBar-Lite/releases/latest/download/IslandBar-Lite-Setup.exe)**
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="assets/demo/home-en.png">
+    <img src="assets/demo/home-en.gif" width="460" alt="The volume rises from 32% to 72%. Playback pauses and resumes, then the bar collapses to show the current track and notification count.">
+  </picture>
+</p>
+<p align="center"><em>IslandBar Lite 1.10.0 · All demos use sample data</em></p>
 
-## 1.10.0 · Shelf and Notepad
+## Install
 
-Drop files on the bar, open Windows screenshots or write a checklist. Hide either tab in **Settings → Modules** or turn both off to restore the previous layout. [Release notes in French](releases/v1.10.0.md).
+Download [IslandBar-Lite-Setup.exe](https://github.com/LKDM7/IslandBar-Lite/releases/latest) from GitHub and run it on **Windows 11 x64**. The installer includes .NET and runs without administrator privileges. It is unsigned. Setup lets you start the bar with Windows.
 
-## 1.9.0 · Player and compact bar
+Press **Ctrl + Alt** plus the key to the left of **1** to open or close the panel. Use **Tab** or **Shift + Tab** to switch tabs. On the compact bar, scroll to change the player volume or middle-click to pause and resume.
+
+Hide either tab under **Settings → Modules**. Turn both off to return to the compact layout with the player, mixer and notifications. [Release notes for 1.10.0 in French](releases/v1.10.0.md).
+
+## Gather files on the Shelf
+
+Drop a folder, a document or an image on the bar. Use **Drag all** to drop them into another app together. The 30 most recent screenshots saved by Windows appear below your files.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="assets/demo/shelf-en.png">
+    <img src="assets/demo/shelf-en.gif" width="460" alt="A folder, document and image appear on the Shelf, followed by a new screenshot of the checklist.">
+  </picture>
+</p>
+
+**Remove all** clears the file list and leaves the originals in place. Under **Screenshots**, **Delete all** moves the images to the Recycle Bin after confirmation.
+
+## Make a checklist in Notepad
+
+Type a task and select **Checkbox**. Press **Enter** to add the next task, then click a box to check it off. Notepad saves the note on your PC one second after you stop typing. Use **Copy all** to put the list on the clipboard.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="assets/demo/memo-en.png">
+    <img src="assets/demo/memo-en.gif" width="460" alt="Three tasks are added for a presentation and the first two are checked off.">
+  </picture>
+</p>
+
+## Save an audio profile
+
+On **Home**, open **Mixer** below the player. Set each app’s volume, select **+ Profile**, type a name and press **Enter**. Select the profile later to restore levels for open apps. The system volume stays unchanged.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="assets/demo/mix-en.png">
+    <img src="assets/demo/mix-en.gif" width="460" alt="Studio drops to 30%, the browser is muted and the Editing profile is saved.">
+  </picture>
+</p>
+
+## Settings and features
+
+[Shortcuts](#shortcuts) · [Scripts](#notifications-from-a-script) · [Build](#build-from-source) · [Privacy](#privacy) · [Known limits](#known-limits)
+
+<details>
+<summary><strong>Appearance, animations and audio profiles</strong></summary>
+
+Open **Settings → Appearance and shortcuts** to choose a tint, follow the album artwork, switch on frosted glass, adjust opacity, corners and animations, or show the island on all displays. The ultra-compact view expands on hover. You can change the global shortcut and media keys independently of the appearance. On the closed bar, scroll for volume, Shift + scroll to change tracks or middle-click to play and pause.
 
 Click an empty area at the top of the panel to collapse it. The bar animates changes to titles and cover art. Progress follows playback speed, and notifications and settings have smoother transitions.
-
-## 1.8.0 · Mixer profiles and motion
 
 In **Mixer**, set app volumes and mute switches, then click **+ Profile**. Type a name and press Enter. Click the saved name to apply the settings to currently available apps, matched by process name. Click again after opening another app. Master volume and output device stay unchanged. Save under the same name and confirm to update a profile. Click **×** twice to delete it.
 
 Island transitions follow elapsed time between frames and respect both the Windows animation preference and the **Animations** setting in Studio.
 
-## 1.7.0 · Studio
-
-Open **Settings → Appearance and shortcuts** to choose a tint, follow the album artwork, switch on frosted glass, adjust opacity, corners and animations, or show the island on all displays. The ultra-compact view expands on hover. You can change the global shortcut and media keys independently of the appearance. On the closed bar, scroll for volume, Shift + scroll to change tracks or middle-click to play and pause.
-
-<img src="assets/demo/home-170.png" alt="IslandBar 1.7.0" width="420">
-
-<details><summary>Earlier interface</summary>
-
-<img src="assets/demo/demo-en.gif" alt="Demo: the bar shows a track, a Discord notification, the full panel, the settings, then the microphone dot" width="420">
-
 </details>
 
-> Designed and coded with Anthropic's **Claude Opus 5.5**, in Claude Code. Logo drawn with Codex.
-
-## What it does
+<details>
+<summary><strong>Notifications, music, displays and updates</strong></summary>
 
 - **Shelf**. Drop files or folders onto the bar and drag them into other apps. Only the paths are saved in `shelf.txt` (up to 48 items). The shelf also shows the 30 latest screenshots from your Windows screenshots folder. Click one to open it in your default viewer.
 - **Notepad**. Write notes and checklists. Text is saved automatically in `notes.txt`.
@@ -55,6 +102,10 @@ Open **Settings → Appearance and shortcuts** to choose a tint, follow the albu
 - **Updates:** IslandBar Lite looks for new versions in the Releases and tells you with a notification. One click installs it and restarts it. To check right away: Settings › Check for updates.
 - **Out of the way:** with nothing to show, the bar is invisible and clicks go through it. It never takes the focus unless you open it.
 - **Languages:** the interface is in French if Windows is in French, in English otherwise.
+
+</details>
+
+To uninstall IslandBar Lite, go to **Windows Settings → Apps**. Uninstalling also deletes the Discord token.
 
 ## Shortcuts
 
@@ -88,14 +139,6 @@ To show a picture instead of the IslandBar Lite logo, add `--icon` right after `
 ```powershell
 & "$env:LOCALAPPDATA\Programs\IslandBar\IslandBar.exe" --notify --icon "C:\Images\build.png" "Build finished"
 ```
-
-## Install
-
-Download [`IslandBar-Lite-Setup.exe`](https://github.com/LKDM7/IslandBar-Lite/releases/latest/download/IslandBar-Lite-Setup.exe) from the [Releases](https://github.com/LKDM7/IslandBar-Lite/releases), then run it. All you need is Windows 11 (x64): .NET is included and no administrator rights are requested.
-
-The installer isn't signed. If Windows SmartScreen appears, click **More info**, then **Run anyway**.
-
-The setup wizard offers to start IslandBar Lite with Windows. You can uninstall it from Settings › Apps, which also deletes the Discord token.
 
 ## Build from source
 
@@ -180,6 +223,12 @@ Discord restricts this API to the testers of an unapproved application. It stays
 - On keyboards where `AltGr` + the key to the left of `1` types a character, such as `\` on a Spanish keyboard, the island's shortcut catches that combination.
 - The camera dot hasn't been tried with a real webcam yet.
 - Tested on a single PC, running Windows 11 (build 26200).
+
+## Credits and archive
+
+> Designed and coded with Anthropic's **Claude Opus 5.5**, in Claude Code. Logo drawn with Codex.
+
+[Version 1.7.0 home screen](https://github.com/LKDM7/IslandBar-Lite/blob/v1.10.0/assets/demo/home-170.png) · [Earlier interface in a GIF](https://github.com/LKDM7/IslandBar-Lite/blob/v1.10.0/assets/demo/demo-en.gif)
 
 ## License
 

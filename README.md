@@ -1,42 +1,89 @@
-<img src="assets/logo/logo-256.png" alt="Logo d'IslandBar Lite" width="96">
+<p align="center">
+  <img src="assets/logo/logo-256.png" width="76" alt="">
+</p>
 
-# IslandBar Lite
+<h1 align="center">IslandBar Lite</h1>
 
-[English](README.en.md) | **Français**
+<p align="center">
+  Contrôle ta musique, retrouve tes captures et coche tes tâches depuis la barre en haut de ton écran Windows 11.
+</p>
 
-Une barre minimale façon Dynamic Island pour Windows 11. Elle reste invisible tant qu'il n'y a rien à montrer, puis apparaît en haut de l'écran pour afficher ta musique, tes notifications et les applications qui utilisent ton micro ou ta caméra.
+<p align="center">
+  <a href="https://github.com/LKDM7/IslandBar-Lite/releases/latest/download/IslandBar-Lite-Setup.exe"><strong>Télécharger pour Windows x64</strong></a> ·
+  <a href="#raccourcis">Raccourcis</a> ·
+  <a href="README.en.md">English</a>
+</p>
 
-**[⬇ Télécharger IslandBar-Lite-Setup.exe](https://github.com/LKDM7/IslandBar-Lite/releases/latest/download/IslandBar-Lite-Setup.exe)**
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="assets/demo/home-fr.png">
+    <img src="assets/demo/home-fr.gif" width="460" alt="Le volume passe de 32 à 72 %. Le lecteur se met en pause puis reprend, et la barre se réduit au titre en cours et au nombre de notifications.">
+  </picture>
+</p>
+<p align="center"><em>IslandBar Lite 1.10.0 · Démonstrations avec des données fictives</em></p>
 
-## 1.10.0 · Étagère et Bloc-notes
+## Installation
 
-Glisse des fichiers sur la barre, ouvre tes captures Windows ou écris une liste à cocher. Dans **Réglages → Modules**, tu peux masquer chaque onglet et retrouver la disposition précédente en désactivant les deux. [Voir les nouveautés et les correctifs](releases/v1.10.0.md).
+Télécharge [IslandBar-Lite-Setup.exe](https://github.com/LKDM7/IslandBar-Lite/releases/latest) depuis GitHub et lance-le sous **Windows 11 x64**. L’installateur inclut .NET et fonctionne sans droits administrateur. Il n’est pas signé. L’assistant propose de lancer la barre au démarrage de Windows.
 
-## 1.9.0 · Lecteur et barre compacte
+Appuie sur **Ctrl + Alt + ²** pour ouvrir ou fermer le panneau. La touche **²** se trouve à gauche du **1**. Utilise **Tab** ou **Maj + Tab** pour changer d’onglet. Sur la barre réduite, la molette règle le volume du lecteur et le clic central met la musique en pause ou la relance.
+
+Dans **Réglages → Modules**, masque les onglets que tu n’utilises pas. Si tu désactives les deux, la barre retrouve sa disposition sans onglets. [Nouveautés de la version 1.10.0](releases/v1.10.0.md).
+
+## Rassembler des fichiers dans l’Étagère
+
+Glisse un dossier, un document ou une image sur la barre. Pour les déposer ensemble, maintiens le clic sur **Tout glisser** et déplace le pointeur vers l’application de destination. Sous les fichiers, tu retrouves les 30 dernières captures enregistrées par Windows.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="assets/demo/shelf-fr.png">
+    <img src="assets/demo/shelf-fr.gif" width="460" alt="Un dossier, un document et une image rejoignent l’Étagère. Une nouvelle capture de la liste de tâches apparaît dessous.">
+  </picture>
+</p>
+
+**Tout retirer** vide la liste des fichiers et conserve les originaux. Dans **Captures**, **Tout supprimer** envoie les images à la corbeille après confirmation.
+
+## Créer une liste dans le Bloc-notes
+
+Écris une tâche et clique sur **Case**. Appuie sur **Entrée** pour ajouter la suivante, puis clique sur une case pour la cocher. La note s’enregistre sur ce PC une seconde après ta dernière frappe. **Tout copier** place la liste dans le presse-papiers.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="assets/demo/memo-fr.png">
+    <img src="assets/demo/memo-fr.gif" width="460" alt="Création de trois tâches pour une présentation, puis validation des deux premières.">
+  </picture>
+</p>
+
+## Enregistrer un profil audio
+
+Dans **Accueil**, ouvre **Mixeur** sous le lecteur. Règle chaque application, puis clique sur **+ Profil**, donne-lui un nom et appuie sur **Entrée**. Clique ensuite sur son nom pour rétablir les niveaux des applications ouvertes. Le volume général du PC reste inchangé.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="assets/demo/mix-fr.png">
+    <img src="assets/demo/mix-fr.gif" width="460" alt="Le volume de Studio descend à 30 %, le navigateur passe en mode muet et le profil Montage est enregistré.">
+  </picture>
+</p>
+
+## Réglages et fonctionnalités
+
+[Raccourcis](#raccourcis) · [Scripts](#notifications-depuis-un-script) · [Compilation](#compiler-depuis-les-sources) · [Confidentialité](#confidentialité) · [Limites](#limites-connues)
+
+<details>
+<summary><strong>Apparence, animations et profils audio</strong></summary>
+
+Dans **Réglages → Apparence et raccourcis**, choisis une teinte ou la couleur de la pochette, active le verre dépoli et règle l’opacité, les coins et les animations. Tu peux aussi afficher la barre sur tous les écrans ou la réduire jusqu’au survol. Le raccourci global et les touches de lecture se règlent séparément. Sur la barre fermée, la molette règle le volume, Maj + molette change de piste et le clic central lance ou suspend la lecture.
 
 Clique dans un espace libre en haut du panneau pour le réduire. La barre accompagne les changements de titre et de pochette. La progression suit la vitesse de lecture et les transitions des notifications et des réglages sont plus fluides.
-
-## 1.8.0 · Profils audio et animations
 
 Dans **Mixeur**, règle le volume et le mode muet des applications, puis clique sur **+ Profil**. Donne un nom au profil et appuie sur Entrée. Un clic sur son nom applique les réglages aux applis présentes, identifiées par leur nom de processus. Les applis ouvertes plus tard restent inchangées jusqu’au prochain clic. Le volume général et le périphérique de sortie restent inchangés. Pour actualiser un profil, réutilise son nom et confirme le remplacement. Deux clics sur **×** le suppriment.
 
 L’animation de la barre suit le temps écoulé entre les images. Les transitions respectent la désactivation des animations de Windows et le réglage **Animations** du Studio.
 
-## 1.7.0 · Studio
-
-Dans **Réglages → Apparence et raccourcis**, choisis une teinte ou la couleur de la pochette, active le verre dépoli et règle l’opacité, les coins et les animations. Tu peux aussi afficher la barre sur tous les écrans ou la réduire jusqu’au survol. Le raccourci global et les touches de lecture se règlent séparément. Sur la barre fermée, la molette règle le volume, Maj + molette change de piste et le clic central lance ou suspend la lecture.
-
-<img src="assets/demo/home-170.png" alt="IslandBar 1.7.0" width="420">
-
-<details><summary>Ancienne interface</summary>
-
-<img src="assets/demo/demo-fr.gif" alt="Démonstration : la barre affiche une musique, une notification Discord, le panneau complet, les réglages puis le point du micro" width="420">
-
 </details>
 
-> Application conçue et codée avec **Claude Opus 5.5** d'Anthropic, dans Claude Code. Logo dessiné avec Codex.
-
-## Ce qu'elle fait
+<details>
+<summary><strong>Notifications, musique, écrans et mises à jour</strong></summary>
 
 - **Étagère**. Dépose des fichiers ou dossiers sur la barre et glisse-les ensuite vers une autre application. Seuls leurs chemins sont enregistrés dans `shelf.txt` (48 éléments au maximum). Les 30 dernières captures du dossier Windows apparaissent en dessous. Un clic ouvre une capture dans ton application par défaut.
 - **Bloc-notes**. Écris une note ou une liste à cocher. Le texte est enregistré automatiquement dans `notes.txt`.
@@ -55,6 +102,10 @@ Dans **Réglages → Apparence et raccourcis**, choisis une teinte ou la couleur
 - **Mises à jour :** IslandBar Lite cherche les nouvelles versions dans les Releases et le signale par une notification. Un clic l'installe et la relance. Pour chercher tout de suite : Réglages › Rechercher une mise à jour.
 - **Discrétion :** sans rien à afficher, la barre est invisible et les clics passent au travers. Elle ne vole jamais le focus, sauf quand tu l'ouvres.
 - **Langues :** l'interface est en français si Windows est en français, en anglais sinon.
+
+</details>
+
+Pour désinstaller IslandBar Lite, passe par **Paramètres Windows → Applications**. La désinstallation efface aussi le jeton Discord.
 
 ## Raccourcis
 
@@ -88,14 +139,6 @@ Pour afficher une image à la place du logo d'IslandBar Lite, ajoute `--icon` ju
 ```powershell
 & "$env:LOCALAPPDATA\Programs\IslandBar\IslandBar.exe" --notify --icon "C:\Images\build.png" "Build terminé"
 ```
-
-## Installation
-
-Télécharge [`IslandBar-Lite-Setup.exe`](https://github.com/LKDM7/IslandBar-Lite/releases/latest/download/IslandBar-Lite-Setup.exe) depuis les [Releases](https://github.com/LKDM7/IslandBar-Lite/releases), puis lance-le. Il faut seulement Windows 11 (x64) : .NET est inclus et aucun droit administrateur n'est demandé.
-
-L'installateur n'est pas signé. Si Windows SmartScreen s'affiche, clique sur **Informations complémentaires**, puis sur **Exécuter quand même**.
-
-L'assistant propose de lancer IslandBar Lite au démarrage de Windows. La désinstallation se fait depuis Paramètres › Applications et efface aussi le jeton Discord.
 
 ## Compiler depuis les sources
 
@@ -180,6 +223,12 @@ Discord réserve cette API aux testeurs d'une application non approuvée. Elle r
 - Sur les claviers où `AltGr` + la touche à gauche de `1` écrit un caractère, comme `\` sur un clavier espagnol, le raccourci de l'île capte cette combinaison.
 - Le point caméra n'a pas encore été essayé avec une vraie webcam.
 - Testée uniquement sur un PC sous Windows 11 (build 26200).
+
+## Crédits et archives
+
+> Application conçue et codée avec **Claude Opus 5.5** d'Anthropic, dans Claude Code. Logo dessiné avec Codex.
+
+[Accueil de la version 1.7.0](https://github.com/LKDM7/IslandBar-Lite/blob/v1.10.0/assets/demo/home-170.png) · [Ancienne interface en GIF](https://github.com/LKDM7/IslandBar-Lite/blob/v1.10.0/assets/demo/demo-fr.gif)
 
 ## Licence
 
