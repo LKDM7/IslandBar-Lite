@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
@@ -19,9 +21,10 @@ public partial class MainWindow
             Left = Top = -18000;
             firstNotificationPoll = false;
             void Write(string line) => File.AppendAllText(path, line + "\n");
-            async Task Snapshot(string name, int delay = 750)
+            async Task Snapshot(string name, int delay = 750, bool? hover = null)
             {
-                UpdateLayout(); Apply();
+                UpdateLayout();
+                LayoutPill(hover ?? Pill.IsMouseOver);
                 await Task.Delay(delay);
                 UpdateLayout();
                 var bmp = new RenderTargetBitmap((int)Math.Ceiling(Pill.Width * 1.5), (int)Math.Ceiling(Pill.Height * 1.5), 144, 144, PixelFormats.Pbgra32);
@@ -63,6 +66,231 @@ public partial class MainWindow
             SetAccent(NoArt);
             TimeRow.Visibility = Visibility.Collapsed;
             expanded = true;
+            if (Environment.GetCommandLineArgs().Contains("--media-hover-test"))
+            {
+                settings.Tiny = false;
+                settings.MediaOnHover = true;
+                Studio();
+                Unfold(SettingsMenu);
+                StudioHeader.IsChecked = true;
+                await Snapshot("hover-setting", 500);
+                var option = StudioPanel.Children.OfType<System.Windows.Controls.ContentControl>()
+                    .Single(c => c.Content is Choice choice && choice.Name == Strings.MediaOnHover);
+                ((Choice)option.Content).Pick();
+                if (settings.MediaOnHover) throw new InvalidOperationException("Disable hover");
+                ((Choice)option.Content).Pick();
+                Unfold(null);
+                expanded = false;
+                MiniTitle.Text = "Nightfall";
+                SetPlayState(true, false, true);
+                await Snapshot("hover-idle", 520, false);
+                if (MiniControls.IsVisible || !Bars.IsVisible) throw new InvalidOperationException("Idle");
+                await Snapshot("hover-playing", 520, true);
+                if (!MiniControls.IsVisible || Bars.IsVisible || MiniPlayIcon.Data == null ||
+                    !Equals(MiniPlay.ToolTip, "Pause")) throw new InvalidOperationException("Hover");
+                void CheckMediaButtons()
+                {
+                    double last = -1;
+                    foreach (var button in new[] { MiniPrev, MiniPlay, MiniNext })
+                    {
+                        var center = button.TranslatePoint(new Point(button.ActualWidth / 2, button.ActualHeight / 2), Pill);
+                        var hit = Pill.InputHitTest(center) as DependencyObject;
+                        var position = upright ? center.Y : center.X;
+                        if (!button.IsHitTestVisible || position <= last || hit == null || hit != button && !button.IsAncestorOf(hit))
+                            throw new InvalidOperationException("Hit test " + button.Name);
+                        last = position;
+                    }
+                }
+                CheckMediaButtons();
+                SetPlayState(false, true, false);
+                await Snapshot("hover-resume", 400, true);
+                CheckMediaButtons();
+                if (hidden || !MiniControls.IsVisible || !Equals(MiniPlay.ToolTip, Strings.ResumeMusic))
+                    throw new InvalidOperationException("Resume");
+                await Snapshot("hover-paused", 360, false);
+                if (hidden || MiniControls.IsVisible || !MiniCover.IsVisible || Bars.IsVisible)
+                    throw new InvalidOperationException("Paused, mouse outside");
+                SetPlayState(true, false, false);
+                settings.Tiny = true;
+                await Snapshot("hover-tiny", 450, true);
+                CheckMediaButtons();
+                settings.Motion = 0;
+                Orient(true);
+                await Snapshot("hover-side", 350, true);
+                CheckMediaButtons();
+                if (MiniControls.ActualHeight < 84 || MiniControls.ActualWidth > 30 || Pill.Height < 112)
+                    throw new InvalidOperationException("Side controls");
+                Orient(false);
+                settings.MediaOnHover = false;
+                LayoutPill(true);
+                if (MiniControls.IsVisible || !Bars.IsVisible) throw new InvalidOperationException("Disabled");
+                settings.MediaOnHover = true;
+                toast = new Note("IslandBar", "Test", DateTime.Now);
+                LayoutPill(true);
+                if (MiniControls.IsVisible) throw new InvalidOperationException("Notification");
+                toast = null;
+                expanded = true;
+                LayoutPill(true);
+                if (MiniControls.IsVisible) throw new InvalidOperationException("Expanded");
+                expanded = false;
+                SetPlayState(false, true, true);
+                LayoutPill(true);
+                if (MiniControls.IsVisible || MiniCover.IsVisible) throw new InvalidOperationException("Different player");
+                Write("Media hover OK");
+                return;
+            }
+            if (Environment.GetCommandLineArgs().Contains("--update-test"))
+            {
+                expanded = false;
+                firstNotificationPoll = true;
+                settings.Quiet = settings.QuietFullscreen = false;
+                var simulated = new Release("v2.0.0", "https://example.invalid/", "");
+                Offer(simulated);
+                Offer(simulated);
+                if (toast?.Update != simulated || notes.Count(n => n.Update == simulated) != 1)
+                    throw new InvalidOperationException("Alerte au lancement");
+                await Snapshot("lite-update");
+                Write("Update OK");
+                return;
+            }
+            if (Environment.GetCommandLineArgs().Contains("--steam-motion-test"))
+            {
+                settings.Tiny = settings.Quiet = settings.QuietFullscreen = false;
+                settings.Motion = 1;
+                expanded = false;
+                var game = new SteamDownloads.Transfer(42, "Nightfall · Beyond the Northern Frontier", false, 3750000000, 10000000000, 11500000);
+                PresentSteam(new(game, []));
+                await Snapshot("steam-start", 380);
+                if (SteamHover.IsVisible || SteamTitleClip.ActualWidth > 130) throw new InvalidOperationException("Initial layout");
+                steamHovered = true;
+                await Snapshot("steam-over", 420);
+                if (!SteamHover.IsVisible || !SteamHover.Text.Contains('≈') || Pill.Width > Width - 10)
+                    throw new InvalidOperationException("Steam hover");
+                PresentSteam(new(game with { Done = 4100000000 }, []));
+                await Snapshot("steam-scroll", 1150);
+                if (Pace > 0 && SteamTitle.RenderTransform is not TranslateTransform { X: < -1 })
+                    throw new InvalidOperationException("Steam title did not scroll");
+                playing = true;
+                MiniTitle.Text = "Music with a particularly long track name";
+                await Snapshot("steam-busy", 400);
+                if (!SteamHover.IsVisible || Pill.Width > Width - 10) throw new InvalidOperationException("Steam and music");
+                playing = false;
+                expanded = true;
+                await Snapshot("steam-long-row", 500);
+                if (SteamHover.IsVisible || !SteamRow.IsVisible) throw new InvalidOperationException("Open panel");
+                expanded = false;
+                steamHovered = false;
+                PresentSteam(new(game with { Installing = true, Done = 96, Total = 100, Rate = 0 }, []));
+                await Snapshot("steam-installing", 450);
+                if (SteamHover.Text.Length != 0) throw new InvalidOperationException("Stale download speed");
+                var completing = AcceptSteam(new(null, [game.Name]), steamReader);
+                await Snapshot("steam-fold", 215);
+                await Snapshot("steam-done", 300);
+                if (SteamCheck.Visibility != Visibility.Visible || SteamTrack.IsVisible || SteamPercent.Text != Strings.Percent(100))
+                    throw new InvalidOperationException("Steam check");
+                await completing;
+                await Snapshot("steam-notice", 400);
+                if (SteamCheck.IsVisible || toast?.Title != game.Name || notes.Count != 1)
+                    throw new InvalidOperationException("Steam completion");
+                toast = null;
+                notes.Clear();
+                settings.Motion = 0;
+                PresentSteam(new(game, []));
+                await Snapshot("steam-still", 150);
+                if (SteamTitle.RenderTransform is TranslateTransform { HasAnimatedProperties: true })
+                    throw new InvalidOperationException("Reduced motion");
+                await AcceptSteam(new(null, []), steamReader);
+                if (steamFinishing || SteamCheck.IsVisible || notes.Count != 0) throw new InvalidOperationException("Paused");
+                PresentSteam(new(game with { Name = "Nightfall" }, []));
+                var still = AcceptSteam(new(null, ["Nightfall"]), steamReader);
+                await Snapshot("steam-still-check", 210);
+                if (!SteamCheck.IsVisible || SteamCheck.Data.HasAnimatedProperties) throw new InvalidOperationException("Static check");
+                await still;
+                Write("Steam motion OK");
+                return;
+            }
+            if (Environment.GetCommandLineArgs().Contains("--swipe-test"))
+            {
+                settings.Quiet = settings.QuietFullscreen = false;
+                settings.Motion = 1;
+                var opened = 0;
+                var first = new Note("Lina", "On se retrouve à 18 h ?", DateTime.Now) { Open = () => opened++ };
+                var second = new Note("Jules", "Je viens de déposer les fichiers.", DateTime.Now.AddMinutes(-2));
+                var third = new Note("Camille", "Rendez-vous confirmé", DateTime.Now.AddMinutes(-4));
+                notes.Clear();
+                notes.Add(first); notes.Add(second); notes.Add(third);
+                await Snapshot("swipe-before", 400);
+
+                System.Windows.Controls.Grid Row(DependencyObject parent)
+                {
+                    if (parent is System.Windows.Controls.Grid { Name: "Row" } grid) return grid;
+                    for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); ++i)
+                        if (Row(VisualTreeHelper.GetChild(parent, i)) is { } child) return child;
+                    return null;
+                }
+                NoteSlide Press(Note note, bool bubble = false)
+                {
+                    var root = bubble ? ToastView : NoteList.ItemContainerGenerator.ContainerFromItem(note);
+                    var row = Row(root) ?? throw new InvalidOperationException("Note template");
+                    row.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice,
+                        0, System.Windows.Input.MouseButton.Left) { RoutedEvent = MouseLeftButtonDownEvent });
+                    if (noteSlide?.Row != row || !row.IsMouseCaptured) throw new InvalidOperationException("Note press");
+                    return noteSlide;
+                }
+                var slide = Press(first);
+                FinishNoteSlide(slide, new Vector(29, 1));
+                await Task.Delay(260);
+                if (notes.Count != 3 || opened != 0 || slide.Move.X != 0 || slide.Row.Opacity != 1)
+                    throw new InvalidOperationException("Short swipe");
+                slide = Press(first);
+                FinishNoteSlide(slide, new Vector(130, 180));
+                if (notes.Count != 3 || opened != 0) throw new InvalidOperationException("Vertical drag");
+                slide = Press(first);
+                MoveNoteSlide(slide, new Vector(-125, 3));
+                slide.Row.ReleaseMouseCapture();
+                if (noteSlide != null || notes.Count != 3) throw new InvalidOperationException("Capture lost");
+                await Task.Delay(260);
+
+                slide = Press(second);
+                MoveNoteSlide(slide, new Vector(-114, 0));
+                await Snapshot("swipe-left", 0);
+                if (slide.Row.Tag is not System.Windows.Controls.TextBlock { IsVisible: true, HorizontalAlignment: HorizontalAlignment.Right })
+                    throw new InvalidOperationException("Swipe hint");
+                FinishNoteSlide(slide, new Vector(-114, 0));
+                await Snapshot("swipe-after", 350);
+                if (!notes.SequenceEqual(new[] { first, third }) || opened != 0 || !expanded)
+                    throw new InvalidOperationException("Left swipe");
+                slide = Press(first);
+                MoveNoteSlide(slide, new Vector(105, 2));
+                await Snapshot("swipe-right", 0);
+                FinishNoteSlide(slide, new Vector(105, 2));
+                await Task.Delay(350);
+                if (notes.Count != 1 || notes[0] != third || opened != 0) throw new InvalidOperationException("Right swipe");
+                settings.Motion = 0;
+                expanded = false;
+                toast = third;
+                await Snapshot("swipe-toast", 350);
+                slide = Press(third, true);
+                MoveNoteSlide(slide, new Vector(-110, 0));
+                toast = first;
+                notes.Insert(0, first);
+                Apply();
+                UpdateLayout();
+                if (noteSlide != null || notes.Count != 2 || opened != 0) throw new InvalidOperationException("Replacement");
+                slide = Press(first, true);
+                FinishNoteSlide(slide, new Vector(100, 0));
+                if (toast != null || notes.Count != 1 || opened != 0) throw new InvalidOperationException("Toast dismissal");
+                expanded = true;
+                notes.Insert(0, first);
+                Apply();
+                UpdateLayout();
+                slide = Press(first);
+                slide.Row.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice,
+                    0, System.Windows.Input.MouseButton.Left) { RoutedEvent = MouseLeftButtonUpEvent });
+                if (opened != 1 || noteSlide != null) throw new InvalidOperationException("Click");
+                Write("Swipe OK");
+                return;
+            }
             if (Environment.GetCommandLineArgs().Contains("--windowed-test"))
             {
                 expanded = false;
@@ -109,6 +337,51 @@ public partial class MainWindow
                 finally { other.Close(); }
                 return;
             }
+            if (Environment.GetCommandLineArgs().Contains("--steam-test"))
+            {
+                settings.Tiny = settings.Quiet = settings.QuietFullscreen = false;
+                settings.LiteSteam = true;
+                settings.Motion = 1;
+                UpdateModules();
+                expanded = false;
+                var game = new SteamDownloads.Transfer(42, "Nightfall", false, 3750000000, 10000000000, 11500000);
+                PresentSteam(new(game, []));
+                await Snapshot("steam-compact", 420);
+                if (hidden || SteamTitle.Text != game.Name || !SteamChip.IsVisible ||
+                    Math.Abs(SteamFill.Width - 12.75) > .01 || SteamPercent.Text != Strings.Percent(37))
+                    throw new InvalidOperationException("Steam compact");
+                playing = true;
+                MiniTitle.Text = "Night Drive";
+                await Snapshot("steam-music", 400);
+                playing = false;
+                expanded = true;
+                await Snapshot("steam-home", 420);
+                if (!SteamRow.IsVisible || !SteamDetail.Text.Contains('≈')) throw new InvalidOperationException("Steam row");
+                Unfold(SettingsMenu);
+                ModulesHeader.IsChecked = true;
+                await Snapshot("steam-modules", 400);
+                if (SteamRow.IsVisible) throw new InvalidOperationException("Steam in settings");
+                ((Choice)ModuleChoices.Items[2]).Pick();
+                if (settings.LiteSteam || steamTransfer != null || SteamChip.IsVisible) throw new InvalidOperationException("Steam off");
+                ((Choice)ModuleChoices.Items[2]).Pick();
+                Unfold(null);
+                expanded = false;
+                settings.Motion = 0;
+                PresentSteam(new(game with { Installing = true, Done = 12, Total = 15, Rate = 0 }, []));
+                await Snapshot("steam-install", 150);
+                if (Math.Abs(SteamFill.Width - 27.2) > .01 || SteamDetail.Text.Contains('≈') ||
+                    SteamGlyph.Data != InstallIcon) throw new InvalidOperationException("Steam install");
+                settings.Tiny = true;
+                await Snapshot("steam-tiny", 150);
+                if (SteamTitle.IsVisible || !SteamPercent.IsVisible) throw new InvalidOperationException("Steam tiny");
+                settings.Tiny = false;
+                PresentSteam(new(null, [game.Name]));
+                await Snapshot("steam-finished", 250);
+                if (SteamChip.IsVisible || toast?.Title != game.Name || toast.Open == null || notes.Count != 1)
+                    throw new InvalidOperationException("Steam finished");
+                Write("Steam OK");
+                return;
+            }
             if (Environment.GetCommandLineArgs().Contains("--lite-modules-test"))
             {
                 if (!Trial.Test) throw new InvalidOperationException("Profil de test requis");
@@ -116,7 +389,7 @@ public partial class MainWindow
                 var file = Path.Combine(folder, "Accueil.png");
                 var docs = Path.Combine(folder, "Documents");
                 await Snapshot("lite-home");
-                if (ModuleChoices.Items.Count != 2 || !HomeButton.IsChecked.Value) throw new InvalidOperationException("Accueil");
+                if (ModuleChoices.Items.Count != 3 || !HomeButton.IsChecked.Value) throw new InvalidOperationException("Accueil");
                 var extra = Path.Combine(folder, "Bloc-notes.png");
                 ShowTab(ShelfTab);
                 await Snapshot("lite-no-folder", 450);
@@ -189,6 +462,49 @@ public partial class MainWindow
                 Write("Lite modules OK");
                 return;
             }
+            if (Environment.GetCommandLineArgs().Contains("--player-test"))
+            {
+                Unfold(PlayerDrawer);
+                await Snapshot("players-empty", 450);
+                if (!PlayerDrawer.IsVisible || !EmptyPlayers.IsVisible || PlayerList.Items.Count != 1 ||
+                    !((Choice)PlayerList.Items[0]).On || PlayerName.Text != Strings.AutoPlayer)
+                    throw new InvalidOperationException("Empty player list");
+                EmptyPlayers.Visibility = Visibility.Collapsed;
+                PlayerName.Text = "Spotify";
+                PlayerList.ItemsSource = new Choice[] {
+                    new(Strings.Automatic, false, () => { }),
+                    new("Spotify  ·  Musique", true, () => { }),
+                    new("Lecteur multimédia  ·  Une vidéo avec un titre très long qui ne doit pas élargir le menu", false, () => { })
+                };
+                await Snapshot("players", 450);
+                var button = PlayerPick;
+                var face = (FrameworkElement)button.Template.FindName("Face", button);
+                MoveMagnet(button, new Point(2, 2));
+                ButtonFeedback(button, new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = PreviewMouseLeftButtonDownEvent });
+                await Snapshot("players-pressed", 85);
+                if (!face.RenderTransform.Value.IsIdentity || !PlayerDrawer.RenderTransform.Value.IsIdentity ||
+                    PlayerList.ActualWidth > Expanded.ActualWidth || Pill.Height > Height ||
+                    ((Border)button.Template.FindName("Feedback", button)).Opacity < .1)
+                    throw new InvalidOperationException("Player button feedback or layout");
+                ButtonFeedback(button, new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = PreviewMouseLeftButtonUpEvent });
+                TimeRow.Visibility = VolumeRow.Visibility = OutputRow.Visibility = Visibility.Visible;
+                for (int i = 0; i < 6; i++) notes.Add(new Note("IslandBar", "Test", DateTime.Now));
+                var many = Enumerable.Range(1, 15).Select(n => new Choice($"Test {n}", false, () => { })).ToList();
+                PlayerList.ItemsSource = many;
+                await Snapshot("players-full", 600);
+                Write($"Players height {Pill.Height:F0}");
+                if (Pill.Height > Height - 12) throw new InvalidOperationException("Player list too tall");
+                Unfold(OutputMenu);
+                OutputList.ItemsSource = many;
+                await Snapshot("players-outputs", 600);
+                Write($"Outputs height {Pill.Height:F0}");
+                if (Pill.Height > Height - 12) throw new InvalidOperationException("Output list too tall");
+                Unfold(SettingsMenu);
+                if (PlayerDrawer.IsVisible || PlayerList.ItemsSource != null)
+                    throw new InvalidOperationException("Player list left open");
+                Write("Players OK");
+                return;
+            }
             if (Environment.GetCommandLineArgs().Contains("--quiet-test"))
             {
                 settings.Quiet = false;
@@ -197,18 +513,21 @@ public partial class MainWindow
                 QuietHeader.IsChecked = true;
                 async Task PickMode(int row, bool always, bool fullscreen, string label, string snapshot)
                 {
-                    ((Choice)QuietList.Items[row]).Pick();
+                    UpdateLayout();
+                    var item = (ContentPresenter)QuietList.ItemContainerGenerator.ContainerFromIndex(row);
+                    var button = (Button)VisualTreeHelper.GetChild(item, 0);
+                    button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     await Snapshot(snapshot, 450);
-                    if (!QuietList.IsVisible || ((Choice)QuietList.Items[0]).On != always ||
-                        ((Choice)QuietList.Items[1]).On != fullscreen || !Equals(QuietHeader.Tag, label) ||
+                    if (!QuietList.IsVisible || QuietList.Items.Count != 3 ||
+                        QuietList.Items.Cast<Choice>().Single(c => c.On).Name != label || !Equals(QuietHeader.Tag, label) ||
                         settings.Quiet != always || settings.QuietFullscreen != fullscreen)
                         throw new InvalidOperationException(snapshot);
                 }
-                await PickMode(0, true, false, Strings.Always, "quiet-always");
+                await PickMode(2, true, false, Strings.Always, "quiet-always");
+                await PickMode(0, false, false, Strings.Off, "quiet-off");
                 await PickMode(1, false, true, Strings.InFullScreen, "quiet-fullscreen");
-                await PickMode(1, false, false, Strings.Off, "quiet-off");
-                await PickMode(0, true, false, Strings.Always, "quiet-on");
                 await PickMode(0, false, false, Strings.Off, "quiet-off-again");
+                await PickMode(0, false, false, Strings.Off, "quiet-still-off");
                 Write("Quiet OK");
                 return;
             }
@@ -312,8 +631,8 @@ public partial class MainWindow
                 await Snapshot("motion-switch", 85);
                 ((Choice)toggle.Content).Pick();
                 await Task.Delay(320);
-                if (PointerMotion && SettingsScroll.RenderTransformOrigin.X < .8)
-                    throw new InvalidOperationException("Settings origin");
+                if (!SettingsScroll.RenderTransform.Value.IsIdentity)
+                    throw new InvalidOperationException("Settings text transform");
                 Unfold(null);
                 settings.Motion = 0;
                 ShowVolume(.4);
@@ -375,7 +694,11 @@ public partial class MainWindow
             timer.Stop();
             Write("done");
         }
-        catch (Exception ex) { File.AppendAllText(path, ex.ToString()); }
+        catch (Exception ex)
+        {
+            File.AppendAllText(path, ex.ToString());
+            Application.Current.Shutdown(1);
+        }
         finally { Close(); }
     }
 }

@@ -6,13 +6,29 @@ namespace IslandBar;
 static class Trial
 {
     internal static readonly bool Test = Environment.GetCommandLineArgs().Contains("--bench");
-    internal static readonly bool Isolated = Test;
-    public static string Profile => Test ? "IslandBar.Lite.Bench" : "IslandBar";
+#if LOCAL_PREVIEW
+    internal static bool Preview => !Test;
+#else
+    internal static bool Preview => false;
+#endif
+    internal static readonly bool Isolated = Test || Preview;
+    public static string Profile => Test ? "IslandBar.Lite.Bench" : Preview ? "IslandBar.Lite.Preview" : "IslandBar";
 
     static readonly string StopEvent = @"Local\IslandBar.Close." + Convert.ToHexString(
         System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(Environment.ProcessPath.ToUpperInvariant())));
     static EventWaitHandle exit;
     static RegisteredWaitHandle handler;
+    static EventWaitHandle open;
+    static RegisteredWaitHandle openHandler;
+    static string OpenEvent => @"Local\" + Profile + ".Show";
+
+    public static int Reopen()
+    {
+        if (!Preview || !EventWaitHandle.TryOpenExisting(OpenEvent, out var signal)) return 1;
+        using (signal) signal.Set();
+        return 0;
+    }
+
     public static int Stop()
     {
         if (!EventWaitHandle.TryOpenExisting(StopEvent, out var signal)) return 1;
@@ -27,6 +43,11 @@ static class Trial
     {
         exit = new EventWaitHandle(false, EventResetMode.AutoReset, StopEvent);
         handler = ThreadPool.RegisterWaitForSingleObject(exit, (_, _) => window.Dispatcher.BeginInvoke(window.Close), null, -1, true);
+        if (Preview)
+        {
+            open = new EventWaitHandle(false, EventResetMode.AutoReset, OpenEvent);
+            openHandler = ThreadPool.RegisterWaitForSingleObject(open, (_, _) => window.Dispatcher.BeginInvoke(window.OpenPreview), null, -1, false);
+        }
     }
 
     static EventWaitHandle clean;

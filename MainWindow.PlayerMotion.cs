@@ -17,6 +17,7 @@ public partial class MainWindow
     void ShowPlayIcon(bool pause)
     {
         if (pauseShown == pause) return;
+        MiniPlay.ToolTip = pause ? "Pause" : Strings.ResumeMusic;
         var points = pause ? pausePoints : playPoints;
         var animate = pauseShown.HasValue && Pace > 0 && expanded && PlayIcon.IsVisible;
         pauseShown = pause;
@@ -47,7 +48,7 @@ public partial class MainWindow
 
     void SizeCover()
     {
-        var zoom = BigArt.IsMouseOver && session != null ? 1.055 : session != null && !playing ? .93 : 1;
+        var zoom = BigArt.IsMouseOver && HasPlayer ? 1.055 : HasPlayer && !playing ? .93 : 1;
         if (BigArt.RenderTransform is not ScaleTransform scale || scale.IsFrozen)
             BigArt.RenderTransform = scale = new ScaleTransform();
         Tween(scale, ScaleTransform.ScaleXProperty, zoom, 190);

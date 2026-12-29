@@ -15,7 +15,7 @@ static class Tests
         var t = new DateTime(2026, 1, 1);
         var main = new Monitor(@"\\.\DISPLAY1", 0, 0, 2560, 1392, true);
         var side = new Monitor(@"\\.\DISPLAY2", -1920, 156, 1920, 1236, false);
-        var ok = DisplayLanguage() && MotionAndProfiles() && Note.From(["Alice (#general, Serveur)", "salut\nça va"], t) is { Title: "Alice (#general, Serveur)", Body: "salut ça va", Initial: "A" }
+        var ok = PlayerSelection() && SteamActivity() && MotionAndProfiles() && Note.From(["Alice (#general, Serveur)", "salut\nça va"], t) is { Title: "Alice (#general, Serveur)", Body: "salut ça va", Initial: "A" }
             && Note.From([], t) is { Title: "Discord", Body: "", Initial: "D" }
             && Note.From(["😀 Bob"], t).Initial == "😀"
             && Note.From([""], t).Initial == ""
@@ -47,7 +47,7 @@ static class Tests
             && Updater.Parse(Asset("v1.2.0", GoodUrl, "sha256:ab"), new(1,1,0)) == null
             && Updater.Parse(Asset("v1.2.0", GoodUrl, "sha256:" + new string('z',64)), new(1,1,0)) == null
             && Updater.Parse("{}", new(1,1,0)) == null
-            && DownloadLimits()
+            && DownloadLimits() && DisplayLanguage()
             && MainWindow.ThemeColor("bad") == MainWindow.ThemeColor(null)
             && Settings.Parse("""{"Motion":9,"Radius":-1,"Opacity":0,"Keys":null,"Mods":0,"Shortcut":333}""")
                 is { Motion:2, Radius:12, Opacity:65, Keys.Count:0, Mods:3, Shortcut:0 }
@@ -61,7 +61,8 @@ static class Tests
             && MixRow.Loudness(1) == 1 && MixRow.Loudness(0) == 0 && MixRow.Loudness(.0005) == 0 && Math.Abs(MixRow.Loudness(.0316) - .5) < .001 // mixeur : −30 dB à mi-jauge
             && MemoRoundTrip()
             && ShotsListed()
-            && Settings.Parse("{}") is { LiteMemo: true, LiteShelf: true }
+            && Settings.Parse("{}") is { LiteMemo: true, LiteShelf: true, LiteSteam: true }
+            && Settings.Parse(JsonSerializer.Serialize(new Settings { LiteSteam = false })) is { LiteSteam: false }
             && Settings.Parse(JsonSerializer.Serialize(new Settings { LiteMemo = false })) is { LiteMemo: false, LiteShelf: true }
             && Settings.Parse(JsonSerializer.Serialize(new Settings { LiteShelf = false })) is { LiteMemo: true, LiteShelf: false }
             && MainWindow.Clock(TimeSpan.FromSeconds(3725)) == "62:05"
@@ -177,6 +178,107 @@ static class Tests
             && Math.Abs(MainWindow.BarScale(.72, 2) - .675) < 1e-9; // 3e barre : un aller dure .48 s
         Console.WriteLine(ok ? "Tests OK" : "Tests KO");
         return ok ? 0 : 1;
+    }
+
+    static bool SteamActivity()
+    {
+        var dir = System.IO.Directory.CreateTempSubdirectory("IslandBar-Steam-");
+        try
+        {
+            var log = System.IO.Path.Combine(dir.CreateSubdirectory("logs").FullName, "content_log.txt");
+            var apps = dir.CreateSubdirectory("steamapps").FullName;
+            var library = dir.CreateSubdirectory("Other");
+            var manifest = System.IO.Path.Combine(library.CreateSubdirectory("steamapps").FullName, "appmanifest_42.acf");
+            var stamp = DateTime.Now.AddSeconds(-5);
+            string Line(string data) => $"[{stamp:yyyy-MM-dd HH:mm:ss}] AppID 42 {data}\r\n";
+            void Append(string data) => System.IO.File.AppendAllText(log, Line(data));
+            void Bytes(long n) => System.IO.File.WriteAllText(manifest,
+                $"\"name\" \"Test jeu\"\n\"BytesToDownload\" \"1000\"\n\"BytesDownloaded\" \"{n}\"\n\"BytesToStage\" \"2000\"\n\"BytesStaged\" \"800\"");
+            System.IO.File.WriteAllText(System.IO.Path.Combine(apps, "libraryfolders.vdf"),
+                $"\"path\" \"{library.FullName.Replace(@"\", @"\\")}\"\n\"42\" \"1\"");
+            const string begin = "update started : download 0/1000, store 0/0, stage 0/2000";
+            const string end = "finished update, 1 mounted depots";
+            Append(begin); Append(end); Append(begin);
+            Bytes(150);
+            var reader = new SteamDownloads();
+            long ticks = 1000;
+            SteamDownloads.Sample Read() => reader.Read(dir.FullName, stamp, ticks += 2000);
+            if (Read() is not { Active: { Name: "Test jeu", Progress: 15 }, Finished.Count: 0 }) return false;
+            // Steam préalloue le jeu mais laisse le compteur du manifeste à zéro.
+            Bytes(0);
+            var cache = dir.CreateSubdirectory("depotcache");
+            var state = System.IO.Path.Combine(library.CreateSubdirectory("steamapps/downloading").FullName, "state_42_43.patch");
+            var index = System.IO.Path.Combine(cache.FullName, "43_1234.manifest");
+            var key = Enumerable.Repeat((byte)7, 20).ToArray();
+            using (var output = new System.IO.BinaryWriter(System.IO.File.Create(index)))
+            {
+                output.Write(0x71F617D0);
+                output.Write(29);
+                output.Write(new byte[] { 10, 27, 50, 25, 10, 20 });
+                output.Write(key);
+                output.Write((byte)40);
+                output.Write7BitEncodedInt(270);
+            }
+            using (var output = new System.IO.BinaryWriter(System.IO.File.Create(state)))
+            {
+                output.Write(0x32344F4D);
+                output.Write(0);
+                output.Write(1234UL);
+                output.Write(0L);
+                output.Write(key);
+            }
+            if (Read().Active.Progress != 0) return false; // enregistrement incomplet
+            using (var output = new System.IO.BinaryWriter(System.IO.File.Open(state, System.IO.FileMode.Append)))
+            {
+                output.Write(0x104);
+                output.Write(key);
+                output.Write(0x204); // le même bloc ne compte qu’une fois
+            }
+            if (Read().Active.Progress != 27 || Read().Active.Progress != 27) return false;
+            Append("update canceled : Disabled (Suspended)");
+            if (Read().Active != null) return false;
+            System.IO.File.WriteAllBytes(index, [0xD0, 0x17, 0xF6, 0x71, 1, 0, 0, 0, 10]);
+            Bytes(150);
+            Append(begin);
+            if (Read().Active.Progress != 15) return false; // index illisible, reprise du compteur normal
+            Bytes(350);
+            if (Read().Active is not { Rate: 100, Remaining: 6.5 }) return false;
+            Bytes(1000);
+            if (Read().Active is not { Installing: true, Progress: 40, Remaining: null }) return false;
+            Append("update canceled : Disabled (Suspended)");
+            if (Read() is not { Active: null, Finished.Count: 0 }) return false;
+            Append("update started : download 0/999999999999999999999, store 0/0, stage 0/100");
+            Append(end);
+            if (Read() is not { Active: null, Finished.Count: 0 }) return false;
+            Append(begin);
+            if (Read().Active == null) return false;
+            System.IO.File.AppendAllText(log, Line(end).TrimEnd());
+            if (Read().Finished.Count != 0) return false;
+            System.IO.File.AppendAllText(log, "\n");
+            return Read() is { Active: null, Finished: ["Test jeu"] } && Read().Finished.Count == 0;
+        }
+        finally { dir.Delete(true); }
+    }
+
+    static bool PlayerSelection()
+    {
+        MainWindow.PlayerId? manual = null;
+        string Select(string[] players, string current = null, string pinned = null) =>
+            MainWindow.SelectPlayer(players, ref manual, p => p.Split('/')[0], p => p.EndsWith("/playing", StringComparison.Ordinal), () => current, pinned);
+        string[] both = ["Music/paused", "Video/playing"];
+        if (Select(both, both[0]) != both[1] || manual != null) return false;
+        manual = new("Music", 0);
+        if (Select(both) != both[0] || Select([both[1], both[0]]) != both[0]) return false;
+        if (Select([both[1]]) != both[1] || manual != null || Select(both) != both[1]) return false;
+        manual = new("Video", 1);
+        if (Select(["Video/playing", "Video/paused"]) != "Video/paused") return false;
+        if (Select(["Video/playing"]) != "Video/playing" || manual != null) return false;
+        manual = new("Video", 1);
+        string[] duplicate = ["Video/paused", "Video/playing"];
+        if (Select(duplicate, pinned: duplicate[0]) != duplicate[0] || manual?.Index != 0) return false;
+        if (Select(["Video/other", "Music/playing"], pinned: duplicate[0]) != "Music/playing" || manual != null) return false;
+        if (Select([], "stale") != null) return false;
+        return Select(["A", "B"], "B") == "B" && Select(["A"]) == "A" && Select([]) == null;
     }
 
     static bool DisplayLanguage()

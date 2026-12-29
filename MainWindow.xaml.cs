@@ -163,7 +163,7 @@ public sealed partial class MainWindow : Window, IDisposable
         if (Trial.Test) Left=Top=-18000;
         Pill.MouseWheel+=(_,e)=>
         {
-            if (expanded || toast!=null || session==null || e.Delta==0) return;
+            if (expanded || toast!=null || !HasPlayer || e.Delta==0) return;
             if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))
             {
                 if (e.Delta>0) Next(null,null); else Prev(null,null);
@@ -186,11 +186,14 @@ public sealed partial class MainWindow : Window, IDisposable
 
     static double Scale(List<Monitor> monitors) => monitors.Find(m => m.Primary).Width / SystemParameters.PrimaryScreenWidth;
 
+    double panelHeight;
+
     void Center()
     {
         var monitors = Monitors.All();
         var scale = Scale(monitors);
         var screen = Chosen(monitors);
+        panelHeight = Math.Min(Height, (screen.Bottom - screen.Top) / scale) - 16;
         SettingsScroll.MaxHeight=Math.Clamp((screen.Bottom-screen.Top)/scale-158,250,Math.Min(650,Height-64));
         FilePanel.MaxHeight = Math.Clamp((screen.Bottom - screen.Top) / scale - 106, 170, 384);
         MemoBox.Height = Math.Clamp(FilePanel.MaxHeight - 60, 110, 280);
@@ -201,6 +204,7 @@ public sealed partial class MainWindow : Window, IDisposable
         {
             (Left, Top) = Monitors.Place(screen, Width, scale);
             if (settings.Bar is { } bar) (Left, Top, up) = Monitors.Moved(screen, bar, new(Width, Height), BarEdge, scale);
+            else if (Trial.Preview) Left = Math.Max(screen.Left / scale, (screen.Left + screen.Width) / scale - Width - 12);
         }
         Orient(docked && !settings.FlatOnSide);
         Pill.HorizontalAlignment = !docked ? HorizontalAlignment.Center : settings.Side == Side.Left ? HorizontalAlignment.Left : HorizontalAlignment.Right;
@@ -238,7 +242,8 @@ public sealed partial class MainWindow : Window, IDisposable
         await Safe(async () =>
         {
             var windows = UserNotificationListener.Current;
-            if (await windows.RequestAccessAsync() == UserNotificationListenerAccessStatus.Allowed) listener = windows;
+            var access = Trial.Preview ? windows.GetAccessStatus() : await windows.RequestAccessAsync();
+            if (access == UserNotificationListenerAccessStatus.Allowed) listener = windows;
         });
         if (shuttingDown) return;
         if (listener != null)
@@ -257,17 +262,24 @@ public sealed partial class MainWindow : Window, IDisposable
     {
         VersionText.Text = AppVersion;
         if (Trial.Test) { await Bench(); return; }
+        if (Trial.Preview)
+        {
+            Title = "IslandBar Lite (Test)";
+            UpdateLabel.Text = Strings.T("Version de test locale", "Local test build");
+            UpdateButton.IsEnabled = false;
+        }
         Trial.Listen(this);
         RefreshMirrors();
         try { Trial.StartGuard(); } catch(Exception ex) { Log(ex); }
         await StartNotifications();
         if (shuttingDown) return;
-        _ = new DiscordRpc((title, link) => channelLinks[title] = link, Log).Run();
+        if (!Trial.Preview) _ = new DiscordRpc((title, link) => channelLinks[title] = link, Log).Run();
         Poll();
         // shortcut: polling 1 s au lieu des events, une seule boucle pour tout ; passer aux events si l'app est packagée MSIX
         new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, _) => Poll(), Dispatcher).Start();
 
-        _ = Safe(CheckUpdates);
+        if (!Trial.Preview) _ = Safe(CheckUpdates);
+        if (Trial.Preview && !Environment.GetCommandLineArgs().Contains("--background")) OpenPreview();
         _ = Safe(() => ScriptNotes.Listen((text, icon) =>
         {
             Show(new Note("IslandBar Lite", text, DateTime.Now) { Avatar = LoadImage(Avatars.Local(icon)) ?? Logo });
@@ -303,6 +315,13 @@ public sealed partial class MainWindow : Window, IDisposable
     }
 
     // --- Ouverture / fermeture ---
+
+    internal void OpenPreview()
+    {
+        if (!Trial.Preview || shuttingDown) return;
+        if (!expanded) Expand();
+        else Activate();
+    }
 
     void Expand()
     {
@@ -347,7 +366,11 @@ public sealed partial class MainWindow : Window, IDisposable
         if (CanTrackCaptureFocus()) CheckCaptureFocus(GetForegroundWindow(), Environment.TickCount64);
     }
 
-    void PillHover(object sender, MouseEventArgs e) => Apply(); // le nom de l'appli qui écoute s'affiche au survol
+    void PillHover(object sender, MouseEventArgs e)
+    {
+        steamHovered = Pill.IsMouseOver;
+        Apply();
+    }
 
     void PillRightClick(object sender, MouseButtonEventArgs e)
     {
@@ -358,6 +381,7 @@ public sealed partial class MainWindow : Window, IDisposable
     void PillClick(object sender, MouseButtonEventArgs e)
     {
         hold.Stop();
+        if (notePressed) return; // une capture perdue ne doit pas ouvrir une autre bulle
         if (Pill.IsMouseCaptured)
         {
             var moved = dragged;
@@ -392,7 +416,10 @@ public sealed partial class MainWindow : Window, IDisposable
 
     void PillPress(object sender, MouseButtonEventArgs e)
     {
+        notePressed = false;
         headerPressed = expanded && OnHeaderBackground(e);
+        if (e.OriginalSource is Visual origin && MiniControls.IsAncestorOf(origin)) return;
+        if (!expanded && toast != null && e.OriginalSource is Visual source && ToastView.IsAncestorOf(source)) return;
         if (expanded && e.OriginalSource != Pill) return; // les boutons et les curseurs gardent leur clic
         grip = e.GetPosition(this);
         grabbed = e.OriginalSource;
@@ -448,11 +475,28 @@ public sealed partial class MainWindow : Window, IDisposable
     {
         if (!expanded) return;
         if (recording) { CaptureKey(e); return; }
+        if (SteamRow.IsKeyboardFocused && e.Key is Key.Enter or Key.Space) return;
         if (Keyboard.FocusedElement is Slider && e.Key is Key.Left or Key.Right or Key.Up or Key.Down) return;
         if (Keyboard.FocusedElement is TextBox && e.Key is not (Key.Escape or Key.Tab)) return;
-        if (SettingsMenu.IsVisible && Keyboard.FocusedElement is Button && e.Key is Key.Space or Key.Enter) return;
+        if (PlayerDrawer.IsVisible && e.Key == Key.Escape)
+        {
+            PickPlayer(null, null);
+            Focus();
+            e.Handled = true;
+            return;
+        }
+        if ((PlayerDrawer.IsKeyboardFocusWithin || QuietList.IsKeyboardFocusWithin) &&
+            e.Key is Key.Up or Key.Down && Keyboard.FocusedElement is UIElement row)
+        {
+            row.MoveFocus(new TraversalRequest(e.Key == Key.Down ? FocusNavigationDirection.Next : FocusNavigationDirection.Previous));
+            e.Handled = true;
+            return;
+        }
+        if ((SettingsMenu.IsVisible || PlayerPick.IsKeyboardFocused || PlayerDrawer.IsKeyboardFocusWithin || OutputMenu.IsKeyboardFocusWithin) &&
+            Keyboard.FocusedElement is System.Windows.Controls.Primitives.ButtonBase &&
+            e.Key is Key.Space or Key.Enter) return;
         if (MixTab.IsVisible && e.Key is Key.Enter or Key.Delete) return;
-        if (e.Key == Key.Tab && !SettingsMenu.IsVisible && Keyboard.Modifiers is ModifierKeys.None or ModifierKeys.Shift)
+        if (e.Key == Key.Tab && !SettingsMenu.IsVisible && !PlayerDrawer.IsVisible && Keyboard.Modifiers is ModifierKeys.None or ModifierKeys.Shift)
         {
             NextLiteTab();
             e.Handled = true;
@@ -467,6 +511,7 @@ public sealed partial class MainWindow : Window, IDisposable
             case Key.Up: SetVolume(VolumeLevel.Level + VolumeStep); break;
             case Key.Down: SetVolume(VolumeLevel.Level - VolumeStep); break;
             case Key.S: OutputClick(null, null); break;
+            case Key.P when PlayerPick.IsVisible: PickPlayer(null, null); break;
             case Key.Enter when NotesSection.IsVisible: OpenNote(notes.FirstOrDefault()); break; // réglages ouverts : la liste est cachée
             case Key.Delete when NotesSection.IsVisible: ClearNotes(null, null); break;
             default: return;
@@ -497,6 +542,8 @@ public sealed partial class MainWindow : Window, IDisposable
     {
         shuttingDown=true;
         SystemEvents.DisplaySettingsChanged -= DisplayChanged;
+        wave.Stop();
+        hold.Stop();
         CompositionTarget.Rendering -= Step;
         RemoveGlass();
         StopCaptureFocus();
@@ -521,6 +568,15 @@ public sealed partial class MainWindow : Window, IDisposable
         recording=false;
         if (settingsOpen) { SettingsScroll.ScrollToTop(); ResetKeyLabels(); }
         ShowLitePage(settingsOpen);
+        PlayerDrawer.Visibility = VisibleIf(open == PlayerDrawer);
+        PlayerChevron.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation(open == PlayerDrawer ? 180 : 0, Motion(180)));
+        if (open == PlayerDrawer)
+        {
+            ListPlayers();
+            PlayerScroll.ScrollToTop();
+            OpenFrom(PlayerDrawer, PlayerPick);
+        }
+        else PlayerList.ItemsSource = null;
         if (open == MixTab) OpenFrom(MixTab, MixButton);
         if (!settingsOpen) ModulesHeader.IsChecked = StudioHeader.IsChecked = QuietHeader.IsChecked = ScreenHeader.IsChecked = AppsHeader.IsChecked = false;
         MixTab.Visibility = VisibleIf(open == MixTab);
@@ -598,8 +654,9 @@ public sealed partial class MainWindow : Window, IDisposable
         QuietHeader.Tag = settings.Quiet ? Strings.Always : settings.QuietFullscreen ? Strings.InFullScreen : Strings.Off;
         QuietList.ItemsSource = new[]
         {
-            new Choice(Strings.Always, settings.Quiet, ToggleQuiet),
-            new Choice(Strings.InFullScreen, settings.QuietFullscreen, ToggleQuietFullscreen),
+            new Choice(Strings.Off, !settings.Quiet && !settings.QuietFullscreen, () => SetQuiet()),
+            new Choice(Strings.InFullScreen, settings.QuietFullscreen, () => SetQuiet(fullscreen: true)),
+            new Choice(Strings.Always, settings.Quiet, () => SetQuiet(always: true)),
         };
         if (SettingsMenu.IsVisible) RefreshTaskbar();
         SideRow.Content = new Choice(Strings.FlatOnSide, settings.FlatOnSide, () =>
@@ -625,8 +682,11 @@ public sealed partial class MainWindow : Window, IDisposable
     void RefreshTaskbar(bool? requested = null)
     {
         var autoHide = Taskbar.AutoHide(requested);
-        TaskbarRow.IsEnabled = autoHide.HasValue;
-        TaskbarRow.Content = TaskbarChoice(autoHide, requested, RefreshTaskbar);
+        TaskbarRow.IsEnabled = autoHide.HasValue && !Trial.Preview;
+        var choice = TaskbarChoice(autoHide, requested, RefreshTaskbar);
+        TaskbarRow.Content = Trial.Preview
+            ? choice with { Hint = Strings.T("Ce réglage Windows est verrouillé pendant le test.", "This Windows setting is locked during testing.") }
+            : choice;
     }
 
     internal static Choice TaskbarChoice(bool? autoHide, bool? requested, Action<bool?> apply)
@@ -663,18 +723,11 @@ public sealed partial class MainWindow : Window, IDisposable
         FillSettings();
     }
 
-    void ToggleQuiet()
+    void SetQuiet(bool always = false, bool fullscreen = false)
     {
-        settings.QuietFullscreen = false;
-        settings.Quiet = !settings.Quiet;
-        SaveSettings();
-        Apply();
-    }
-
-    void ToggleQuietFullscreen()
-    {
-        settings.Quiet = false;
-        settings.QuietFullscreen = !settings.QuietFullscreen;
+        if (settings.Quiet == always && settings.QuietFullscreen == fullscreen) return;
+        settings.Quiet = always;
+        settings.QuietFullscreen = fullscreen;
         SaveSettings();
         Apply();
     }
@@ -698,10 +751,11 @@ public sealed partial class MainWindow : Window, IDisposable
         try
         {
             UpdateMixer();
+            CheckSteam();
             await Safe(PollMusic);
             if (!Trial.Test) await Safe(PollNotifications);
             if (expanded && !VolumeTrack.IsMouseCaptured) RefreshVolume();
-            if (toast != null && DateTime.Now > toastUntil) toast = null;
+            if (toast != null && DateTime.Now > toastUntil && !ReferenceEquals(noteSlide?.Note, toast)) toast = null;
             Apply();
             CheckMusicLayer();
         }
@@ -754,7 +808,7 @@ public sealed partial class MainWindow : Window, IDisposable
         UpdateLabel.Text = Strings.InstallVersion(release.Tag.TrimStart('v'));
         VersionText.Text = AppVersion;
         if (notes.Any(n => n.Update == release)) return;
-        Show(UpdateNote(release));
+        Show(UpdateNote(release), localUpdate: true);
         Apply();
     }
 
@@ -841,9 +895,6 @@ public sealed partial class MainWindow : Window, IDisposable
         foreach (var note in notes.ToList()) Dismiss(note, all: true);
         Apply();
     }
-
-    void NoteClick(object sender, MouseButtonEventArgs e) =>
-        OpenNote((e.OriginalSource as FrameworkElement)?.DataContext as Note);
 
     async void OpenNote(Note note)
     {

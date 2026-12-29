@@ -145,7 +145,7 @@ public partial class MainWindow
 
     async void ShotClear(object sender, RoutedEventArgs e)
     {
-        if (clearingShots || !expanded || !ShelfTab.IsVisible || !settings.LiteShelf) return;
+        if (clearingShots || !expanded || !ShelfTab.IsVisible || !Enabled(nameof(ShelfTab))) return;
         var paths = ShotList.ItemsSource?.Cast<Shot>().Select(s => s.Path).ToList() ?? [];
         if (paths.Count == 0) return;
         if (pendingClear == null || Environment.TickCount64 - clearAsked >= ClearConfirm.TotalMilliseconds || !pendingClear.SequenceEqual(paths))

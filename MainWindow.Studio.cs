@@ -24,7 +24,7 @@ public partial class MainWindow
     Button shortcut;
     Key? assigning;
     readonly Dictionary<Key, Button> keyButtons = [];
-    static readonly Key[] controls = [Key.Space, Key.Left, Key.Right, Key.Up, Key.Down, Key.S];
+    static readonly Key[] controls = [Key.Space, Key.Left, Key.Right, Key.Up, Key.Down, Key.S, Key.P];
     Key Custom(Key key) => (Key)settings.Keys.GetValueOrDefault(key.ToString(), (int)key);
     Key CommandFor(Key key)
     {
@@ -47,6 +47,14 @@ public partial class MainWindow
         assigning = null;
         foreach (var (k, button) in keyButtons) button.Content = KeyName(Custom(k));
         shortcut.Content = ShortcutName();
+        PlayerShortcut();
+    }
+
+    void PlayerShortcut()
+    {
+        var key = KeyName(Custom(Key.P));
+        System.Windows.Automation.AutomationProperties.SetAcceleratorKey(PlayerPick, key);
+        PlayerPick.ToolTip = T($"Choisir le lecteur ({key})", $"Choose the player ({key})");
     }
     bool recording;
     int bindingId;
@@ -142,7 +150,7 @@ public partial class MainWindow
             grid.Children.Add(control);
             StudioPanel.Children.Add(grid);
         }
-        void Toggle(string name, Func<bool> get, Action<bool> set)
+        void Toggle(string name, Func<bool> get, Action<bool> set, string hint = null)
         {
             var row = new ContentControl { ContentTemplate = (DataTemplate)FindResource("SwitchRow"), Focusable = false, Margin = new Thickness(-12, 0, -12, 0) };
             Choice State() => new(name, get(), () =>
@@ -150,7 +158,7 @@ public partial class MainWindow
                 set(!get());
                 row.Content = State();
                 Changed();
-            });
+            }, hint);
             row.Content = State();
             StudioPanel.Children.Add(row);
         }
@@ -186,10 +194,12 @@ public partial class MainWindow
         speed = ActionRow(Speed(), () => { settings.Motion = (settings.Motion + 1) % 3; speed.Content = Speed(); Changed(); });
         Line("Animations", speed);
         Toggle("Ultra-compact", () => settings.Tiny, x => settings.Tiny = x);
+        Toggle(Strings.MediaOnHover, () => settings.MediaOnHover, x => settings.MediaOnHover = x, Strings.MediaOnHoverHint);
         Toggle(T("Tous les écrans", "All displays"), () => settings.Mirrors, x => { settings.Mirrors = x; RefreshMirrors(); });
         shortcut = ActionRow(ShortcutName(), () => { ResetKeyLabels(); recording = true; shortcut.Content = T("Tape une combinaison…", "Press a combination…"); });
         Line(T("Ouvrir ou fermer", "Open or close"), shortcut);
-        var names = new[] { Strings.PlayPause, Strings.Previous, Strings.Next, "Volume +", "Volume −", T("Sorties audio", "Audio outputs") };
+        var names = new[] { Strings.PlayPause, Strings.Previous, Strings.Next, "Volume +", "Volume −", T("Sorties audio", "Audio outputs"), T("Lecteur multimédia", "Media player") };
+        PlayerShortcut();
         foreach (var (key, name) in controls.Zip(names))
         {
             keyButtons[key] = ActionRow(KeyName(Custom(key)), () =>

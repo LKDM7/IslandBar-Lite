@@ -12,11 +12,17 @@ public static class Strings
     public static string Studio => T("Apparence et raccourcis", "Appearance and shortcuts");
     public static string Previous => T("Précédent", "Previous");
     public static string PlayPause => T("Lecture / pause", "Play / pause");
+    public static string MediaOnHover => T("Commandes musicales au survol", "Music controls on hover");
+    public static string MediaOnHoverHint => T("Titre précédent, lecture, pause et titre suivant.", "Previous track, play, pause and next track.");
+    public static string ResumeMusic => T("Reprendre la lecture", "Resume playback");
     public static string Next => T("Suivant", "Next");
     public static string Settings => T("Réglages", "Settings");
     public static string Clear => T("Effacer", "Clear");
     public static string Notifications => "Notifications";
     public static string NothingPlaying => T("Rien en lecture", "Nothing playing");
+    public static string AutoPlayer => T("Lecteur automatique", "Automatic player");
+    public static string Automatic => T("Automatique", "Automatic");
+    public static string NoPlayers => T("Lance une lecture pour voir le lecteur ici.", "Start playback to see the player here.");
     public static string Quit => T("Quitter IslandBar Lite", "Quit IslandBar Lite");
     public static string AccessDenied => T("Accès refusé : Paramètres Windows › Confidentialité › Notifications", "Access denied: Windows Settings › Privacy › Notifications");
     public static string DoNotDisturb => T("Ne pas déranger", "Do not disturb");

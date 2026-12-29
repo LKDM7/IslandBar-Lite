@@ -7,7 +7,7 @@ namespace IslandBar;
 // CurrentUserOnly : un autre compte du PC ne peut pas écrire dans l'île.
 static class ScriptNotes
 {
-    const string Pipe = "IslandBar";
+    static string Pipe => Trial.Profile;
     const int MaxLength = 300;
     const int MaxPath = 260;
 

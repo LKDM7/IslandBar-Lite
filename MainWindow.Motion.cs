@@ -56,7 +56,10 @@ public partial class MainWindow
         pill.BeginAnimation(WidthProperty, Slide(start, mid.Width, width));
     }
 
-    // L'icône et son halo suivent la souris à l'intérieur d'une zone de clic fixe.
+    // Un texte redimensionné ou décalé d'une fraction de pixel devient flou.
+    // Seules les icônes sans libellé bougent. Le fond de chaque bouton réagit toujours.
+    static bool IconOnly(ButtonBase button) => button.Content is System.Windows.Shapes.Shape or Image;
+
     void MagnetMove(object sender, MouseEventArgs e)
     {
         if (sender is not Button button || button.ActualWidth is < 24 or > 160 || !expanded ||
@@ -66,7 +69,7 @@ public partial class MainWindow
 
     void MoveMagnet(Button button, Point? pointer)
     {
-        if (button.Template?.FindName("Feedback", button) is not Border light ||
+        if (!IconOnly(button) || button.Template?.FindName("Feedback", button) is not Border light ||
             button.Template.FindName("Face", button) is not FrameworkElement face) return;
         if (light.RenderTransform is not TranslateTransform haloMove || haloMove.IsFrozen ||
             face.RenderTransform is not TransformGroup { Children: [ScaleTransform, TranslateTransform offset] })
@@ -99,7 +102,6 @@ public partial class MainWindow
         return scale;
     }
 
-    // Seul le contenu se contracte. La zone cliquable reste immobile sous la souris.
     void ButtonFeedback(object sender, MouseEventArgs e)
     {
         var button = (ButtonBase)sender;
@@ -107,7 +109,7 @@ public partial class MainWindow
         var down = e.RoutedEvent == PreviewMouseLeftButtonDownEvent ||
                    e.RoutedEvent == MouseEnterEvent && button.IsMouseCaptured && e.LeftButton == MouseButtonState.Pressed;
         Tween(light, OpacityProperty, down ? .2 : button.IsMouseOver ? .105 : 0, down ? 55 : 105);
-        if (button.Template.FindName("Face", button) is not FrameworkElement face) return;
+        if (!IconOnly(button) || button.Template.FindName("Face", button) is not FrameworkElement face) return;
         if (button is Button regular && !button.IsMouseOver && light.RenderTransform is TranslateTransform)
             MoveMagnet(regular, null);
         if (!down && face.RenderTransform == Transform.Identity) return;
@@ -117,22 +119,13 @@ public partial class MainWindow
         Tween(scale, ScaleTransform.ScaleYProperty, factor, down ? 65 : 135);
     }
 
-    // La première image du menu est ancrée au bouton qui vient de l'ouvrir.
+    // Garder les libellés à leur taille réelle dès la première image du menu.
     void OpenFrom(FrameworkElement menu, FrameworkElement button)
     {
         menu.BeginAnimation(OpacityProperty, null);
         menu.RenderTransform = Transform.Identity;
         if (!expanded || !PointerMotion || !button.IsVisible) return;
-        var center = button.TranslatePoint(new Point(button.ActualWidth / 2, button.ActualHeight / 2), Expanded);
-        var x = Math.Clamp(center.X / Expanded.Width, 0, 1);
-        menu.RenderTransformOrigin = new Point(x, 0);
-        var grow = new ScaleTransform(.92, .95);
-        var offset = new TranslateTransform(0, -6);
-        menu.RenderTransform = new TransformGroup { Children = { grow, offset } };
-        Tween(grow, ScaleTransform.ScaleXProperty, 1, 200);
-        Tween(grow, ScaleTransform.ScaleYProperty, 1, 200);
-        Tween(offset, TranslateTransform.YProperty, 0, 185);
-        Reveal(menu, .18, 0, 145);
+        Reveal(menu, .4, 0, 120);
     }
 
     void MixerHover(object sender, MouseEventArgs e)

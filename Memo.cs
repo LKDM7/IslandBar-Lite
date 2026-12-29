@@ -31,7 +31,8 @@ static class Memo
 
     const string Box = "☐ ", Ticked = "☑ ";
 
-    static int LineStart(string text, int at) => at == 0 ? 0 : text.LastIndexOf('\n', at - 1) + 1;
+
+    internal static int LineStart(string text, int at) => at == 0 ? 0 : text.LastIndexOf('\n', at - 1) + 1;
 
     static bool IsItem(string text, int start) => text.AsSpan(start).StartsWith(Box) || text.AsSpan(start).StartsWith(Ticked);
 

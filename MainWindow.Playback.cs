@@ -14,7 +14,7 @@ namespace IslandBar;
 
 public partial class MainWindow
 {
-    static bool IsPlaying(Session s) => s.GetPlaybackInfo().PlaybackStatus == PlaybackStatus.Playing;
+    static bool IsPlaying(Session s) => s.GetPlaybackInfo()?.PlaybackStatus == PlaybackStatus.Playing;
 
     public static string Clock(TimeSpan t) => $"{(long)t.TotalMinutes}:{t.Seconds:00}";
 
@@ -25,6 +25,7 @@ public partial class MainWindow
     List<Session> followed = []; // gardés : sans référence, le ramasse-miettes couperait les abonnements
     int musicMoved = 1, playersMoved = 1, titleMoved, timeMoved, pollQueued, musicAge, artTries;
     GlobalSystemMediaTransportControlsSessionTimelineProperties time; // position lue en dernier, voir ShowProgress
+    bool HasPlayer => session != null;
     bool seekable;
     double playbackRate = 1, runningRate;
 
@@ -104,8 +105,52 @@ public partial class MainWindow
         ShowProgress();
     }
 
+    // Deux sessions Windows peuvent porter le même identifiant d'application.
+    // Garder le choix en mémoire uniquement tant que le lecteur est disponible.
+    internal readonly record struct PlayerId(string Source, int Index);
+    PlayerId? preferredPlayer;
+
+    internal static T SelectPlayer<T>(IReadOnlyList<T> players, ref PlayerId? preferred,
+        Func<T, string> source, Func<T, bool> isPlaying, Func<T> current, T pinned = null) where T : class
+    {
+        if (players.Count == 0)
+        {
+            preferred = null;
+            return null;
+        }
+        if (preferred is { } id)
+        {
+            // Windows peut réordonner les sessions d'une même appli. Une fois la sélection
+            // effectuée, suivre la session elle-même, pas la position d'une autre lecture.
+            var index = 0;
+            foreach (var player in players)
+            {
+                if (source(player) != id.Source) continue;
+                if (pinned != null ? ReferenceEquals(player, pinned) : index == id.Index)
+                {
+                    preferred = id with { Index = index };
+                    return player;
+                }
+                index++;
+            }
+            preferred = null;
+        }
+        return players.FirstOrDefault(isPlaying) ?? current() ?? players[0];
+    }
+
+    // Garder le lecteur en pause accessible au survol, sans afficher toutes les sessions
+    // inactives que Windows fournit au démarrage.
+    bool compactPaused;
+    void SetPlayState(bool active, bool paused, bool switched)
+    {
+        compactPaused = paused && (preferredPlayer != null || !switched && (playing || compactPaused));
+        playing = active;
+        ShowPlayIcon(playing);
+    }
+
     void ClearTrack()
     {
+        compactPaused = false;
         CancelSeek();
         trackKey = null;
         track = null;
@@ -119,10 +164,14 @@ public partial class MainWindow
     async Task ReadMusic()
     {
         var players = media.GetSessions();
-        if (Interlocked.Exchange(ref playersMoved, 0) == 1 || players.Count != followed.Count) FollowPlayers(players);
+        var changed = Interlocked.Exchange(ref playersMoved, 0) == 1 || !players.SequenceEqual(followed);
+        if (changed) FollowPlayers(players);
         var wasPlaying = playing;
         var previous = session;
-        session = players.FirstOrDefault(IsPlaying) ?? media.GetCurrentSession();
+        session = SelectPlayer(players, ref preferredPlayer, p => p.SourceAppUserModelId, IsPlaying, media.GetCurrentSession, previous);
+        ShowPlayerName();
+        var retitled = Interlocked.Exchange(ref titleMoved, 0) == 1;
+        if (PlayerDrawer.IsVisible && (changed || retitled)) ListPlayers();
         var switched = session != previous;
         if (switched)
         {
@@ -131,13 +180,13 @@ public partial class MainWindow
             StopProgress();
             TimeRow.Visibility = Visibility.Collapsed;
         }
-        playing = session != null && IsPlaying(session);
+        var playback = session?.GetPlaybackInfo();
+        SetPlayState(playback?.PlaybackStatus == PlaybackStatus.Playing, playback?.PlaybackStatus == PlaybackStatus.Paused, switched);
         if (playing != wasPlaying) ForgetVolumes(); // un flux de son s'ouvre ou se ferme avec la lecture, voir RefreshVolume
         BigArt.Cursor = session != null ? Cursors.Hand : null;
-        ShowPlayIcon(playing);
         if (switched) SizeCover();
 
-        if (session == null)
+        if (playback == null)
         {
             ClearTrack();
             TimeRow.Visibility = Visibility.Collapsed;
@@ -148,10 +197,8 @@ public partial class MainWindow
         // Relire le titre coûte 0,4 ms : seulement s'il a pu changer. Le lecteur l'a signalé, c'est un autre lecteur, une
         // autre durée (le morceau suivant), la pochette manque encore, ou en secours tous les TrackCheckEvery relevés.
         time = session.GetTimelineProperties();
-        var playback = session.GetPlaybackInfo();
         seekable = playback.Controls.IsPlaybackPositionEnabled;
         playbackRate = playback.PlaybackRate is double rate and > 0 and <= 16 ? rate : 1;
-        var retitled = Interlocked.Exchange(ref titleMoved, 0) == 1;
         var shape = (session.SourceAppUserModelId, time.StartTime, time.EndTime);
         if (!seekable || duration != time.EndTime) CancelSeek();
         if (switched || track == null || retitled || shape != trackShape || BigArt.Fill == NoArt || ++trackAge >= TrackCheckEvery)
@@ -195,7 +242,7 @@ public partial class MainWindow
     // Chaque seconde, panneau ouvert seulement : la position avance d'après la dernière lue, sans rien redemander au lecteur.
     void ShowProgress()
     {
-        if (!expanded || session == null || time == null) return;
+        if (!expanded || !HasPlayer || time == null) return;
         if (duration != time.EndTime) StopProgress();
         duration = time.EndTime;
         var finite = duration > TimeSpan.Zero && duration < TimeSpan.MaxValue;
@@ -308,6 +355,7 @@ public partial class MainWindow
         }
     }
 
+    // 128 par défaut : le double de la plus grande pochette affichée ; une image 720p prendrait 3,7 Mo.
     static BitmapImage Decode(Stream stream, int width = 128)
     {
         var image = new BitmapImage();

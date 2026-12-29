@@ -98,10 +98,10 @@ public partial class MainWindow
     }
 
     // Effacée ou lue dans l'île : elle quitte aussi le centre de notifications, sinon le prochain lancement la relit et la remet.
-    void Dismiss(Note note, bool all = false)
+    void Dismiss(Note note, bool all = false, double offset = 0)
     {
-        RemoveVisibleNote(note, all);
-        if (listener == null) return;
+        RemoveVisibleNote(note, all, offset);
+        if (listener == null || Trial.Isolated) return;
         foreach (var id in note.Ids)
         {
             try { listener.RemoveNotification(id); }
@@ -147,7 +147,7 @@ public partial class MainWindow
         return true;
     }
 
-    void Show(Note note)
+    void Show(Note note, bool localUpdate = false)
     {
         var same = notes.FirstOrDefault(note.SameChat);
         if (same != null)
@@ -158,7 +158,8 @@ public partial class MainWindow
         }
         notes.Insert(0, note);
         while (notes.Count > MaxNotes) notes.RemoveAt(notes.Count - 1);
-        if (firstNotificationPoll || expanded || Quiet) return;
+        // La première lecture ignore les anciennes alertes Windows, pas une nouvelle version.
+        if ((firstNotificationPoll && !localUpdate) || expanded || Quiet) return;
         toast = note;
         toastUntil = DateTime.Now.AddSeconds(ToastSeconds);
     }

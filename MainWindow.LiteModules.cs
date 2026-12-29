@@ -30,7 +30,9 @@ public partial class MainWindow
             new(Strings.ShelfTab, settings.LiteShelf, () => ToggleModule(ShelfTab),
                 T("Fichiers, dossiers et captures d’écran Windows", "Files, folders and Windows screenshots")),
             new(Strings.MemoTab, settings.LiteMemo, () => ToggleModule(MemoTab),
-                T("Notes et listes enregistrées sur ce PC", "Notes and checklists saved on this PC"))
+                T("Notes et listes enregistrées sur ce PC", "Notes and checklists saved on this PC")),
+            new("Steam", settings.LiteSteam, ToggleSteam,
+                T("Suivre les téléchargements et les installations", "Track downloads and installations"))
         ];
         ModuleChoices.ItemsSource = choices;
         ModulesHeader.Tag = $"{choices.Count(c => c.On)} / {choices.Length}";

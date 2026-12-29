@@ -145,7 +145,8 @@
         </Style>
 
         <DataTemplate x:Key="ChoiceRow">
-            <Button Style="{StaticResource Row}" Click="ChoiceClick">
+            <Button Style="{StaticResource Row}" Click="ChoiceClick" Focusable="True"
+                    AutomationProperties.Name="{Binding Name}" AutomationProperties.ItemStatus="{Binding State}" ToolTip="{Binding Hint}">
                 <DockPanel>
                     <Path DockPanel.Dock="Right" Data="M4 12.5l5 5L20 6.5" Stroke="White" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
                           Stretch="Uniform" Width="12" VerticalAlignment="Center" Margin="8,0,0,0" Visibility="{Binding On, Converter={StaticResource WhenTrue}}"/>
@@ -367,7 +368,12 @@
         </DataTemplate>
 
         <DataTemplate x:Key="NoteRow">
-            <Grid Margin="0,5">
+            <Grid>
+            <TextBlock x:Name="SwipeHint" Text="{x:Static local:Strings.Clear}" Foreground="#FF978D" FontWeight="SemiBold"
+                       FontSize="12" Margin="8,0" VerticalAlignment="Center" IsHitTestVisible="False" Visibility="Collapsed"/>
+            <Grid x:Name="Row" Tag="{Binding ElementName=SwipeHint}" Margin="0,5" Background="Transparent"
+                  MouseLeftButtonDown="NotePress" MouseMove="NoteDrag" MouseLeftButtonUp="NoteRelease"
+                  LostMouseCapture="NoteCaptureLost" DataContextChanged="NoteReused">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition/>
@@ -387,6 +393,7 @@
                     <TextBlock Text="{Binding Body}" Foreground="{StaticResource Dim}" FontSize="12.5" TextTrimming="CharacterEllipsis"/>
                 </StackPanel>
                 <TextBlock Grid.Column="2" Text="{Binding Stamp}" MaxWidth="120" TextTrimming="CharacterEllipsis" Foreground="{StaticResource Faint}" FontSize="11.5" VerticalAlignment="Top" Margin="0,3,0,0"/>
+            </Grid>
             </Grid>
         </DataTemplate>
     </Window.Resources>
@@ -414,9 +421,41 @@
                     <Rectangle Style="{StaticResource Bar}"/>
                     <Rectangle Style="{StaticResource Bar}"/>
                 </StackPanel>
+                <StackPanel x:Name="MiniControls" Orientation="{Binding Orientation, ElementName=Compact}"
+                            VerticalAlignment="Center" Visibility="Collapsed">
+                    <Button x:Name="MiniPrev" Style="{StaticResource Flat}" Width="28" Height="28" Click="Prev"
+                            ToolTip="{x:Static local:Strings.Previous}" AutomationProperties.Name="{x:Static local:Strings.Previous}">
+                        <Path Fill="White" Data="M6 5.5h2.4v13H6zM20 5.5v13l-10-6.5z" Stretch="Uniform" Width="14"/>
+                    </Button>
+                    <Button x:Name="MiniPlay" Style="{StaticResource Flat}" Width="28" Height="28" Click="PlayPause"
+                            AutomationProperties.Name="{Binding ToolTip, RelativeSource={RelativeSource Self}}">
+                        <Path x:Name="MiniPlayIcon" Fill="White" Data="{Binding Data, ElementName=PlayIcon}"
+                              Stretch="Uniform" Width="12" Height="14"/>
+                    </Button>
+                    <Button x:Name="MiniNext" Style="{StaticResource Flat}" Width="28" Height="28" Click="Next"
+                            ToolTip="{x:Static local:Strings.Next}" AutomationProperties.Name="{x:Static local:Strings.Next}">
+                        <Path Fill="White" Data="M4 5.5v13l10-6.5zM15.6 5.5H18v13h-2.4z" Stretch="Uniform" Width="14"/>
+                    </Button>
+                </StackPanel>
                 <Ellipse x:Name="MicDot" Width="7" Height="7" Fill="#FF9F0A" Margin="8,0,0,0" VerticalAlignment="Center" Visibility="Collapsed"/>
                 <Ellipse x:Name="CameraDot" Width="7" Height="7" Fill="#30D158" Margin="6,0,0,0" VerticalAlignment="Center" Visibility="Collapsed"/>
                 <TextBlock x:Name="SensorText" MaxWidth="140" FontSize="11.5" Foreground="{StaticResource Dim}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="7,0,0,0" Visibility="Collapsed"/>
+                <StackPanel x:Name="SteamChip" Orientation="Horizontal" VerticalAlignment="Center" Margin="7,0,0,0" Visibility="Collapsed">
+                    <Path x:Name="SteamGlyph" Stroke="{StaticResource QuietBlue}" StrokeThickness="1.45" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                    <local:SteamTicker x:Name="SteamTitleClip" MaxWidth="130" Margin="0,0,7,0" VerticalAlignment="Center" ClipToBounds="True">
+                        <TextBlock x:Name="SteamTitle" FontSize="12.5" FontWeight="Medium" TextTrimming="CharacterEllipsis"/>
+                    </local:SteamTicker>
+                    <Grid Width="34" Height="18" VerticalAlignment="Center">
+                        <Border x:Name="SteamTrack" Width="34" Height="4" CornerRadius="2" Background="#33FFFFFF" VerticalAlignment="Center">
+                            <Border x:Name="SteamFill" Width="0" CornerRadius="2" Background="#A8E6B4" HorizontalAlignment="Left"/>
+                        </Border>
+                        <Path x:Name="SteamCheck" Visibility="Collapsed" Stroke="#7EE9A1" StrokeThickness="2.8"
+                              StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                    </Grid>
+                    <TextBlock x:Name="SteamPercent" FontSize="12.5" FontWeight="SemiBold" Typography.NumeralAlignment="Tabular" Foreground="#A8E6B4" VerticalAlignment="Center" Margin="6,0,0,0"/>
+                    <TextBlock x:Name="SteamHover" Margin="10,0,0,0" Foreground="{StaticResource Dim}" FontSize="11.5" Typography.NumeralAlignment="Tabular"
+                               VerticalAlignment="Center" Visibility="Collapsed"/>
+                </StackPanel>
                 <Border x:Name="Badge" Background="{StaticResource Blurple}" CornerRadius="9" MinWidth="18" Height="18" Padding="5,0" Margin="8,0,0,0" Visibility="Collapsed">
                     <TextBlock x:Name="BadgeText" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                 </Border>
@@ -464,7 +503,29 @@
                     </StackPanel>
                 </DockPanel>
                 <StackPanel x:Name="LiteMusic">
-                <Grid Margin="18,12,14,0">
+                <Button x:Name="PlayerPick" Style="{StaticResource Flat}" Click="PickPlayer"
+                        HorizontalAlignment="Left" Focusable="True" Margin="10,5,12,0" Padding="8,5"
+                        AutomationProperties.Name="{Binding Text, ElementName=PlayerName}">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock x:Name="PlayerName" Text="{x:Static local:Strings.AutoPlayer}" Foreground="{StaticResource Dim}"
+                                   FontSize="12" MaxWidth="310" TextTrimming="CharacterEllipsis"/>
+                        <Path Data="M6 9l6 6 6-6" Stroke="{StaticResource Dim}" StrokeThickness="2.5" StrokeStartLineCap="Round"
+                              StrokeEndLineCap="Round" StrokeLineJoin="Round" Stretch="Uniform" Width="9" Margin="7,0,0,0"
+                              VerticalAlignment="Center" RenderTransformOrigin=".5,.5">
+                            <Path.RenderTransform><RotateTransform x:Name="PlayerChevron"/></Path.RenderTransform>
+                        </Path>
+                    </StackPanel>
+                </Button>
+                <Border x:Name="PlayerDrawer" Style="{StaticResource Menu}" Margin="12,2,12,4" Padding="3" KeyboardNavigation.TabNavigation="Cycle">
+                    <ScrollViewer x:Name="PlayerScroll" MaxHeight="122" VerticalScrollBarVisibility="Hidden" Focusable="False">
+                        <StackPanel>
+                            <ItemsControl x:Name="PlayerList" ItemTemplate="{StaticResource ChoiceRow}" Focusable="False"/>
+                            <TextBlock x:Name="EmptyPlayers" Text="{x:Static local:Strings.NoPlayers}" Margin="10,4,10,6"
+                                       Foreground="{StaticResource Dim}" FontSize="12" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Border>
+                <Grid Margin="18,6,14,0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition/>
@@ -622,7 +683,8 @@
                     <TextBlock Style="{StaticResource Group}" Text="{x:Static local:Strings.GroupNotifications}"/>
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
-                            <ToggleButton x:Name="QuietHeader" Style="{StaticResource Section}" Content="{x:Static local:Strings.DoNotDisturb}" Click="SectionClick"/>
+                            <ToggleButton x:Name="QuietHeader" Style="{StaticResource Section}" Focusable="True"
+                                          Content="{x:Static local:Strings.DoNotDisturb}" Click="SectionClick"/>
                             <Border Style="{StaticResource Inset}" Visibility="Collapsed" ClipToBounds="True">
                                 <ItemsControl x:Name="QuietList" ItemTemplate="{StaticResource ChoiceRow}" Focusable="False"/>
                             </Border>
@@ -652,7 +714,7 @@
                             <ContentControl x:Name="SideRow" ContentTemplate="{StaticResource SwitchRow}" Focusable="False"/>
                             <Rectangle Style="{StaticResource Rule}"/>
                             <!-- Cherche une version plus récente sans attendre le relevé des 6 heures, voir UpdateClick -->
-                            <Button Style="{StaticResource Setting}" Click="UpdateClick" AutomationProperties.Name="{Binding Text, ElementName=UpdateLabel}">
+                            <Button x:Name="UpdateButton" Style="{StaticResource Setting}" Click="UpdateClick" AutomationProperties.Name="{Binding Text, ElementName=UpdateLabel}">
                                 <DockPanel>
                                     <TextBlock x:Name="VersionText" DockPanel.Dock="Right" Foreground="{StaticResource Dim}" Margin="14,0,0,0"/>
                                     <TextBlock x:Name="UpdateLabel" Text="{x:Static local:Strings.CheckUpdates}" TextTrimming="CharacterEllipsis"/>
@@ -798,6 +860,22 @@
                 </StackPanel>
 
                 <StackPanel x:Name="NotesSection">
+                    <Button x:Name="SteamRow" Style="{StaticResource Row}" Focusable="True" Margin="8,6,8,0" Click="SteamClick" Visibility="Collapsed">
+                        <DockPanel>
+                            <Path DockPanel.Dock="Left" Data="{Binding Data, ElementName=SteamGlyph}" Stroke="{StaticResource QuietBlue}" StrokeThickness="1.6" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" VerticalAlignment="Center" Margin="0,0,11,0"/>
+                    <Grid DockPanel.Dock="Right" Margin="8,0,0,0" VerticalAlignment="Center">
+                        <TextBlock x:Name="SteamRowPercent" Text="{Binding Text, ElementName=SteamPercent}" FontWeight="SemiBold" Foreground="#A8E6B4" VerticalAlignment="Center"/>
+                        <Path x:Name="SteamRowCheck" Data="M2 8 L7 13 L17 3" Stroke="#7EE9A1" StrokeThickness="2.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                              StrokeLineJoin="Round" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
+                    </Grid>
+                            <StackPanel>
+                        <local:SteamTicker x:Name="SteamRowClip" ClipToBounds="True">
+                            <TextBlock x:Name="SteamName" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                        </local:SteamTicker>
+                                <TextBlock x:Name="SteamDetail" FontSize="11.5" Foreground="{StaticResource Dim}" TextTrimming="CharacterEllipsis"/>
+                            </StackPanel>
+                        </DockPanel>
+                    </Button>
                     <DockPanel x:Name="LiteNotesHeader" Margin="18,9,12,3">
                         <Button x:Name="ClearButton" DockPanel.Dock="Right" Style="{StaticResource Flat}" Click="ClearNotes" Padding="10,3" Foreground="{StaticResource Dim}" Content="{x:Static local:Strings.Clear}"/>
                         <TextBlock x:Name="NotesHeader" Text="{x:Static local:Strings.Notifications}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Tint}" HorizontalAlignment="Left" VerticalAlignment="Center"/>
@@ -806,7 +884,7 @@
                     <TextBlock x:Name="NoAlerts" Foreground="{StaticResource Dim}" FontSize="12" Margin="18,6,18,10" Visibility="Collapsed"/>
                     <TextBlock x:Name="Empty" Visibility="Collapsed" FontSize="13" Foreground="{StaticResource Faint}" Margin="18,6,18,8" TextWrapping="Wrap"/>
                     <ScrollViewer x:Name="NoteScroll" MaxHeight="184" VerticalScrollBarVisibility="Hidden" Margin="18,0" Focusable="False">
-                        <ItemsControl x:Name="NoteList" ItemTemplate="{StaticResource NoteRow}" Cursor="Hand" MouseLeftButtonUp="NoteClick" Focusable="False"/>
+                        <ItemsControl x:Name="NoteList" ItemTemplate="{StaticResource NoteRow}" Cursor="Hand" Focusable="False"/>
                     </ScrollViewer>
                 </StackPanel>
                 <Border Height="10"/> <!-- marge du bas, laissée par l'aide des raccourcis retirée -->

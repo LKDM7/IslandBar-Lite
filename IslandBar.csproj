@@ -14,6 +14,11 @@
     <DebugType>none</DebugType>
     <DefaultItemExcludes>$(DefaultItemExcludes);tests\**</DefaultItemExcludes>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(LocalPreview)' == 'true'">
+    <DefineConstants>$(DefineConstants);LOCAL_PREVIEW</DefineConstants>
+    <Product>IslandBar Lite (Test)</Product>
+    <AssemblyTitle>IslandBar Lite (Test)</AssemblyTitle>
+  </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="IslandBar.Tests" />
   </ItemGroup>

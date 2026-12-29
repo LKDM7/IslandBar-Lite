@@ -67,6 +67,18 @@ Dans **Accueil**, ouvre **Mixeur** sous le lecteur. Règle chaque application, p
   </picture>
 </p>
 
+## Piloter la musique depuis la barre
+
+Pendant la lecture, survole la barre réduite pour passer au titre précédent, mettre en pause, reprendre ou passer au titre suivant. Les boutons disparaissent quand tu éloignes le pointeur. Pour les masquer en permanence, désactive **Commandes musicales au survol** dans **Réglages → Apparence et raccourcis**.
+
+Dans **Accueil**, clique sur **Lecteur automatique** ou appuie sur `P` pour choisir une application parmi les lecteurs détectés par Windows. Le choix reste actif même en pause. Si le lecteur se ferme, la barre repasse en mode automatique.
+
+## Suivre un téléchargement Steam
+
+Quand Steam télécharge un jeu, la barre affiche son nom, une jauge et le pourcentage reçu. Les titres trop longs défilent. Survole la barre réduite pour voir le débit et le temps restant estimé quand ces données sont disponibles. Dans **Accueil**, clique sur la ligne du jeu pour ouvrir les téléchargements Steam.
+
+Pendant l’installation, une boîte remplace la flèche. Quand Steam confirme la fin, la jauge se transforme en coche verte puis une notification apparaît. Une pause ne déclenche pas la coche. Pour couper le suivi, désactive **Steam** dans **Réglages → Modules**.
+
 ## Réglages et fonctionnalités
 
 [Raccourcis](#raccourcis) · [Scripts](#notifications-depuis-un-script) · [Compilation](#compiler-depuis-les-sources) · [Confidentialité](#confidentialité) · [Limites](#limites-connues)
@@ -98,10 +110,10 @@ L’animation de la barre suit le temps écoulé entre les images. Les transitio
 - **Volume par application :** le réglage agit seulement sur l'application en lecture, pas sur le son général du PC.
 - **Sortie audio :** passe du casque aux enceintes depuis le panneau. Contrairement au volume, ce choix vaut pour tout le PC.
 - **Mixeur :** la ligne Mixeur, sous la musique, déplie le volume de chaque appli qui a du son ouvert (Chrome, Discord, un jeu...), avec son icône et un bouton pour la couper. Celles qui jouent en ce moment passent devant, et le son que chacune produit à l'instant s'affiche en vert dans sa jauge. La liste se relit à chaque ouverture ; le volume général du PC n'est jamais touché.
-- **Ne pas déranger :** pendant un jeu, une vidéo ou une présentation en plein écran, ou à la demande depuis les réglages, les notifications ne s'affichent plus. Elles sont gardées et reviennent dans le badge à la fin. Pour les garder pendant les jeux, décoche « En plein écran » dans Réglages › Ne pas déranger.
+- **Ne pas déranger**. Dans les réglages, choisis **Désactivé**, **En plein écran** ou **Toujours**. Les notifications reçues en mode silencieux restent disponibles dans le panneau.
 - **Choix de l'écran :** avec plusieurs écrans, les réglages permettent de choisir celui où s'affiche la barre.
 - **Barre déplaçable :** maintiens le clic sur la barre, ou sur le fond du panneau, puis fais-la glisser. Sa place est gardée, et dans la moitié basse de l'écran le panneau s'ouvre vers le haut. Posée contre le bord gauche ou droit, elle se met debout (ou reste horizontale avec le réglage « Barre horizontale sur les côtés »), et la bulle comme le panneau s'ouvrent vers l'intérieur, à la hauteur où tu l'as lâchée. Pour la remettre en haut au centre, repose-la près de cet endroit ou choisis son écran dans les réglages.
-- **Mises à jour :** IslandBar Lite cherche les nouvelles versions dans les Releases et le signale par une notification. Un clic l'installe et la relance. Pour chercher tout de suite : Réglages › Rechercher une mise à jour.
+- **Mises à jour** · Au lancement puis toutes les six heures, Lite vérifie les versions publiées sur GitHub. Clique sur la notification pour installer la mise à jour et relancer Lite. La vérification manuelle reste disponible dans **Réglages → Rechercher une mise à jour**.
 - **Discrétion :** sans rien à afficher, la barre est invisible et les clics passent au travers. Elle ne vole jamais le focus, sauf quand tu l'ouvres.
 - **Langues** · À chaque démarrage, IslandBar Lite reprend la langue d’affichage de Windows. Toutes les variantes du français sont reconnues. Pour les autres langues, l’interface est en anglais. Après un changement de langue dans Windows, relance IslandBar Lite une fois le changement appliqué.
 
@@ -120,9 +132,12 @@ Pour désinstaller IslandBar Lite, passe par **Paramètres Windows → Applicati
 | `←` `→` | Piste précédente / suivante |
 | `↑` `↓` | Volume de l'application, par pas de 5 % |
 | `S` | Dérouler la liste des sorties audio |
+| `P` | Choisir le lecteur multimédia depuis l’accueil |
 | `Entrée` | Ouvrir la notification la plus récente depuis l’accueil |
 | `Suppr` | Effacer les notifications depuis l’accueil |
 | `Échap` | Fermer le panneau |
+
+Pour effacer une seule notification, maintiens le clic gauche sur sa ligne ou sa bulle, glisse vers la gauche ou la droite et relâche quand **Effacer** apparaît. Ramène-la au centre pour annuler. La notification disparaît aussi du centre de notifications Windows.
 
 Quand la barre est visible, un clic l'ouvre aussi. L'engrenage du panneau, ou un clic droit sur la barre, ouvre les réglages du Studio, des notifications et du système. Une application y apparaît dès sa première notification. Tous ces choix restent enregistrés.
 
@@ -195,6 +210,8 @@ La connexion passe par l'application Discord définie par `ClientId` dans `Disco
 Discord réserve cette API aux testeurs d'une application non approuvée. Elle reste facultative. Pour en profiter sur un autre compte, il faut soit être ajouté comme testeur, soit créer sa propre application et remplacer `ClientId`.
 
 ## Confidentialité
+
+- Si le suivi Steam est actif, IslandBar lit le journal de téléchargement, la liste des bibliothèques et les fichiers de progression locaux de Steam. Les compteurs sont gardés en mémoire pendant le transfert. Le nom du jeu peut rester dans la notification de fin jusqu’à son effacement ou à la fermeture de l’application. Aucun identifiant de connexion n’est demandé et aucune donnée Steam n’est envoyée par IslandBar.
 
 - Les notes sont stockées en texte brut dans `%APPDATA%\IslandBar\notes.txt` et les chemins des éléments épinglés dans `shelf.txt`, jusqu’à modification ou suppression. Masquer un module conserve ces données. Les vignettes des captures restent en mémoire pendant la session. IslandBar ne transmet ni les notes ni les captures à GitHub ou à Discord.
 

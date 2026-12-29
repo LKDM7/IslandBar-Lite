@@ -77,7 +77,7 @@ public partial class MainWindow
 
     void SeekDown(object sender, MouseButtonEventArgs e)
     {
-        if (!seekable || session == null || !ProgressTrack.CaptureMouse()) return;
+        if (!seekable || !HasPlayer || !ProgressTrack.CaptureMouse()) return;
         StopProgress();
         SeekFromMouse(e);
     }
@@ -160,7 +160,7 @@ public partial class MainWindow
 
     void SetVolume(double level)
     {
-        if (session == null || VolumeRow.Visibility != Visibility.Visible) return;
+        if (!HasPlayer || VolumeRow.Visibility != Visibility.Visible) return;
         level = Math.Clamp(level, 0, 1);
         ShowVolume(level);
         try { AppVolume.Write(Volumes(), (float)level, muted: false); } // comme le mixeur : bouger le curseur remet le son

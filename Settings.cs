@@ -24,6 +24,7 @@ public class Settings
     public bool AlbumTint { get; set; } = true;
     public bool Frost { get; set; }
     public bool Tiny { get; set; }
+    public bool MediaOnHover { get; set; } = true;
     public bool Mirrors { get; set; }
     public int Motion { get; set; } = 1;
     public int Opacity { get; set; } = 95;
@@ -34,6 +35,7 @@ public class Settings
     // Les données sont communes aux deux éditions, les choix de modules sont indépendants.
     public bool LiteShelf { get; set; } = true;
     public bool LiteMemo { get; set; } = true;
+    public bool LiteSteam { get; set; } = true;
     public string Screen { get; set; } // nom Windows de l'écran choisi ; absent : l'écran principal
     public Point? Bar { get; set; } // milieu de la barre posée à la main ; absent : en haut, au centre de l'écran
     public Side Side { get; set; } // collée contre un côté, à la hauteur de Bar ; None : libre, couchée

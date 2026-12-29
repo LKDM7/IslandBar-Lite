@@ -67,6 +67,18 @@ On **Home**, open **Mixer** below the player. Set each app’s volume, select **
   </picture>
 </p>
 
+## Control music from the bar
+
+Hover over the compact bar during playback to go back a track, pause, resume or skip ahead. The buttons disappear when you move the pointer away. To keep them hidden, turn off **Music controls on hover** in **Settings → Appearance and shortcuts**.
+
+In **Home**, click **Automatic player** or press `P` to choose an app from the players detected by Windows. The app stays selected even when paused. Closing the player restores automatic selection.
+
+## Track a Steam download
+
+When Steam downloads a game, the compact bar shows the title, a progress bar and the percentage downloaded. Long titles scroll automatically. Hover over the compact bar to see the speed and estimated time remaining when available. In **Home**, click the game to open Steam downloads.
+
+A box replaces the arrow during installation. When Steam confirms completion, the progress bar turns into a green checkmark and a notification appears. Pausing the download does not trigger the checkmark. To turn tracking off, disable **Steam** in **Settings → Modules**.
+
 ## Settings and features
 
 [Shortcuts](#shortcuts) · [Scripts](#notifications-from-a-script) · [Build](#build-from-source) · [Privacy](#privacy) · [Known limits](#known-limits)
@@ -98,10 +110,10 @@ Island transitions follow elapsed time between frames and respect both the Windo
 - **Per-app volume:** the slider only affects the app that is playing, not the PC's overall sound.
 - **Audio output:** switch from headphones to speakers from the panel. Unlike the volume, this choice applies to the whole PC.
 - **Mixer:** the Mixer line, under the music, unfolds the volume of every app with sound open (Chrome, Discord, a game...), with its icon and a button to mute it. Apps playing right now come first, and the sound each one is making at that moment shows in green inside its gauge. The list is read each time it opens; the PC's overall volume is never touched.
-- **Do not disturb:** during a full-screen game, video or presentation, or on request from the settings, notifications are no longer shown. They are kept and come back in the badge afterwards. To keep them during games, untick "In full screen" in Settings › Do not disturb.
+- **Do not disturb**. Choose **Off**, **In full screen** or **Always** in settings. Notifications received while muted remain available in the panel.
 - **Screen choice:** with several screens, the settings let you pick the one that shows the bar.
 - **Movable bar:** hold the click on the bar, or on the panel background, then drag it. Its position is kept, and in the lower half of the screen the panel opens upward. Dropped against the left or right edge, it stands upright (or stays horizontal with the "Horizontal bar on the sides" setting), and the bubble and the panel open inward, at the height where you dropped it. To put it back at the top center, drop it near that spot or pick its screen in the settings.
-- **Updates:** IslandBar Lite looks for new versions in the Releases and tells you with a notification. One click installs it and restarts it. To check right away: Settings › Check for updates.
+- **Updates** · At startup and every six hours, Lite checks GitHub for new releases. Click the notification to install the update and restart Lite. To check manually, use **Settings → Check for updates**.
 - **Out of the way:** with nothing to show, the bar is invisible and clicks go through it. It never takes the focus unless you open it.
 - **Languages** · IslandBar Lite checks the Windows display language at startup. All variants of French use the French interface. Other languages use English. Restart IslandBar Lite after a Windows display language change takes effect.
 
@@ -120,9 +132,12 @@ To uninstall IslandBar Lite, go to **Windows Settings → Apps**. Uninstalling a
 | `←` `→` | Previous / next track |
 | `↑` `↓` | App volume, in 5% steps |
 | `S` | Open the list of audio outputs |
+| `P` | Choose the media player from Home |
 | `Enter` | Open the latest notification from Home |
 | `Delete` | Clear notifications from Home |
 | `Esc` | Close the panel |
+
+To dismiss one notification, hold the left mouse button on its row or banner, drag left or right and release when **Clear** appears. Drag back to the center to cancel. This also clears the notification from Windows Notification Center.
 
 When the bar is visible, a click opens it too. The gear in the panel, or a right click on the bar, opens Studio, notification and system settings. An app appears there after its first notification. All these choices are saved.
 
@@ -195,6 +210,8 @@ The connection goes through the Discord application set by `ClientId` in `Discor
 Discord restricts this API to the testers of an unapproved application. It stays optional. To use it on another account, you must either be added as a tester or create your own application and replace `ClientId`.
 
 ## Privacy
+
+- When Steam tracking is on, IslandBar reads Steam’s local download log, library list and progress files. It keeps counters in memory during the transfer. The game title may remain in the completion notification until you dismiss it or quit the app. IslandBar does not ask for Steam credentials or send Steam data anywhere.
 
 - Notes are stored in plain text in `%APPDATA%\IslandBar\notes.txt` and pinned paths in `shelf.txt` until you edit or remove them. Hiding a tab keeps its data. Screenshot thumbnails stay in memory during the session. IslandBar does not send notes or screenshots to GitHub or Discord.
 

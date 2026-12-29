@@ -43,7 +43,7 @@ static class Program
         if (args is ["--guardian", var pid, var ticks] && int.TryParse(pid, out var owner) && long.TryParse(ticks, out var start))
             return Trial.Guard(owner, start);
         using var instance = new Mutex(true, @"Local\" + Trial.Profile + ".Main", out var first);
-        if (!first) return 1;
+        if (!first) return Trial.Reopen();
         // Avant les x:Static du XAML. Les formats régionaux de l'utilisateur restent inchangés.
         var ui = InterfaceCulture(GetUserDefaultUILanguage(), CultureInfo.CurrentUICulture);
         CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.CurrentUICulture = ui;

@@ -27,7 +27,7 @@ public partial class MainWindow
         element.BeginAnimation(OpacityProperty, frames);
     }
 
-    void Leave(FrameworkElement copy, Point point, Vector direction, double ms)
+    void Leave(FrameworkElement copy, Point point, Vector direction, double ms, double opacity = 1)
     {
         Canvas.SetLeft(copy, point.X);
         Canvas.SetTop(copy, point.Y);
@@ -36,7 +36,7 @@ public partial class MainWindow
         copy.RenderTransform = move;
         if (direction.X != 0) Tween(move, TranslateTransform.XProperty, direction.X, ms);
         if (direction.Y != 0) Tween(move, TranslateTransform.YProperty, direction.Y, ms);
-        var fade = new DoubleAnimation(1, 0, Motion(ms));
+        var fade = new DoubleAnimation(opacity, 0, Motion(ms));
         fade.Completed += (_, _) => MotionLayer.Children.Remove(copy);
         copy.BeginAnimation(OpacityProperty, fade);
     }
@@ -70,8 +70,128 @@ public partial class MainWindow
         else input.Text = text;
     }
 
+    // La ligne capture la souris : le relâchement peut avoir lieu hors de la barre.
+    sealed class NoteSlide(Grid row, Note note, Point start, bool bubble)
+    {
+        public readonly Grid Row = row;
+        public readonly Note Note = note;
+        public readonly Point Start = start;
+        public readonly bool Bubble = bubble;
+        public readonly TranslateTransform Move = new();
+        public bool Moved, Vertical;
+        public double Threshold => Math.Clamp(Row.ActualWidth * .22, 48, 88);
+        public bool Ready(Vector delta) => Math.Abs(Move.X) >= Threshold && Math.Abs(delta.X) >= Math.Abs(delta.Y);
+        public void Hint(bool ready)
+        {
+            if (Row.Tag is not TextBlock hint) return;
+            hint.Visibility = ready ? Visibility.Visible : Visibility.Collapsed;
+            if (ready) hint.HorizontalAlignment = Move.X > 0 ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+        }
+    }
+
+    NoteSlide noteSlide;
+    bool notePressed;
+
+    void NotePress(object sender, MouseButtonEventArgs e)
+    {
+        var row = (Grid)sender;
+        if (row.DataContext is not Note note || e.Handled) return;
+        hold.Stop();
+        notePressed = true;
+        e.Handled = true;
+        if (!row.CaptureMouse()) return;
+        var slide = noteSlide = new NoteSlide(row, note, e.GetPosition(this), !expanded);
+        row.RenderTransform = slide.Move;
+        row.BeginAnimation(OpacityProperty, null);
+        row.Opacity = 1;
+    }
+
+    void NoteDrag(object sender, MouseEventArgs e)
+    {
+        if (noteSlide is not { } slide || sender != slide.Row) return;
+        e.Handled = true;
+        if (e.LeftButton != MouseButtonState.Pressed) { CancelNoteSlide(slide); return; }
+        var delta = e.GetPosition(this) - slide.Start;
+        MoveNoteSlide(slide, delta);
+    }
+
+    static void MoveNoteSlide(NoteSlide slide, Vector delta)
+    {
+        if (!slide.Moved)
+        {
+            if (Math.Abs(delta.X) < SystemParameters.MinimumHorizontalDragDistance &&
+                Math.Abs(delta.Y) < SystemParameters.MinimumVerticalDragDistance) return;
+            slide.Moved = true;
+            slide.Vertical = Math.Abs(delta.Y) > Math.Abs(delta.X);
+        }
+        if (slide.Vertical) return;
+        slide.Move.X = Math.Clamp(delta.X, -slide.Row.ActualWidth, slide.Row.ActualWidth);
+        var ready = slide.Ready(delta);
+        slide.Hint(ready);
+        slide.Row.Opacity = ready ? .55 : 1 - .2 * Math.Min(1, Math.Abs(slide.Move.X) / slide.Threshold);
+    }
+
+    void NoteRelease(object sender, MouseButtonEventArgs e)
+    {
+        if (noteSlide is not { } slide || sender != slide.Row) return;
+        e.Handled = true;
+        FinishNoteSlide(slide, e.GetPosition(this) - slide.Start);
+    }
+
+    void FinishNoteSlide(NoteSlide slide, Vector delta)
+    {
+        MoveNoteSlide(slide, delta);
+        var note = slide.Note;
+        var current = ReferenceEquals(slide.Row.DataContext, note) && slide.Row.IsVisible &&
+            (slide.Bubble ? !expanded && ReferenceEquals(toast, note)
+                          : expanded && NoteList.IsVisible && notes.Any(n => ReferenceEquals(n, note)));
+        var dx = slide.Move.X;
+        if (!current || slide.Moved && !slide.Ready(delta))
+        {
+            CancelNoteSlide(slide);
+            return;
+        }
+
+        noteSlide = null;
+        slide.Hint(false);
+        slide.Row.ReleaseMouseCapture();
+        if (slide.Bubble) toast = null;
+        if (!slide.Moved) OpenNote(note);
+        else
+        {
+            if (slide.Bubble)
+                Tween(slide.Move, TranslateTransform.XProperty, Math.Sign(dx) * slide.Row.ActualWidth, 140);
+            Dismiss(note, offset: dx);
+        }
+        Apply();
+    }
+
+    void CancelNoteSlide(NoteSlide slide)
+    {
+        noteSlide = null;
+        slide.Hint(false);
+        if (slide.Row.IsMouseCaptured) slide.Row.ReleaseMouseCapture();
+        Tween(slide.Move, TranslateTransform.XProperty, 0, 155);
+        Tween(slide.Row, OpacityProperty, 1, 135);
+    }
+
+    void NoteCaptureLost(object sender, MouseEventArgs e)
+    {
+        if (noteSlide is { } slide && slide.Row == sender && e.OriginalSource == sender)
+            CancelNoteSlide(slide);
+    }
+
+    void NoteReused(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        var row = (Grid)sender;
+        if (noteSlide is { } slide && slide.Row == row) CancelNoteSlide(slide);
+        row.RenderTransform = Transform.Identity;
+        row.BeginAnimation(OpacityProperty, null);
+        row.Opacity = 1;
+    }
+
     // L'élément disparaît immédiatement des données et de Windows. Seule sa représentation finit de glisser.
-    void RemoveVisibleNote(Note note, bool all = false)
+    void RemoveVisibleNote(Note note, bool all = false, double offset = 0)
     {
         if (expanded && Pace > 0 && NoteList.IsVisible && notes.Contains(note) &&
             NoteList.ItemContainerGenerator.ContainerFromItem(note) is FrameworkElement row && row.ActualHeight > 0)
@@ -85,7 +205,9 @@ public partial class MainWindow
                     Clip = new RectangleGeometry(new Rect(0, Math.Max(0, -where.Y), row.ActualWidth,
                         Math.Min(row.ActualHeight, NoteScroll.ActualHeight - where.Y) - Math.Max(0, -where.Y)))
                 };
-                Leave(copy, row.TranslatePoint(new Point(), MotionLayer), new Vector(48, 0), 110);
+                var start = row.TranslatePoint(new Point(offset, 0), MotionLayer);
+                var travel = offset == 0 ? 48 : Math.Sign(offset) * row.ActualWidth - offset;
+                Leave(copy, start, new Vector(travel, 0), offset == 0 ? 110 : 160, offset == 0 ? 1 : .55);
                 if (!all)
                 {
                     for (int i = notes.IndexOf(note) + 1; i < notes.Count; i++)
