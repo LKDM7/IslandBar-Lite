@@ -55,7 +55,7 @@ public record Choice(string Name, bool On, Action Pick, string Hint = null)
     public string State => On ? Strings.On : Strings.Off;
 }
 
-public partial class MainWindow : Window
+public sealed partial class MainWindow : Window, IDisposable
 {
     [DllImport("user32")] static extern bool RegisterHotKey(nint hwnd, int id, uint mods, uint vk);
     [DllImport("user32")] static extern uint MapVirtualKeyW(uint code, uint type);
@@ -66,6 +66,7 @@ public partial class MainWindow : Window
     [DllImport("shell32")] static extern int SHQueryUserNotificationState(out int state);
 
     const int WM_HOTKEY = 0x312, GWL_EXSTYLE = -20, WS_EX_NOACTIVATE = 0x08000000, WS_EX_TOOLWINDOW = 0x80;
+    const int WM_SETTINGCHANGE = 0x001A, SPI_SETWORKAREA = 0x002F;
     const uint MOD_ALT = 1, MOD_CONTROL = 2, MOD_NOREPEAT = 0x4000, MAPVK_VSC_TO_VK = 1;
     const uint ScanCodeSquare = 0x29; // la touche à gauche de "1" : ² en AZERTY, quelle que soit la disposition
     const int QUNS_BUSY = 2, QUNS_RUNNING_D3D_FULL_SCREEN = 3, QUNS_PRESENTATION_MODE = 4;
@@ -175,9 +176,11 @@ public partial class MainWindow : Window
             if (expanded || toast!=null || e.ChangedButton!=MouseButton.Middle) return;
             PlayPause(null,null); e.Handled=true;
         };
-        SystemEvents.DisplaySettingsChanged += (_, _) => Dispatcher.BeginInvoke(Center); // cet événement arrive sur un autre fil
+        SystemEvents.DisplaySettingsChanged += DisplayChanged;
         Loaded += OnLoaded;
     }
+
+    void DisplayChanged(object sender, EventArgs e) => Dispatcher.BeginInvoke(WorkAreaChanged);
 
     Monitor Chosen(List<Monitor> monitors) => monitors.Find(m => m.Device == settings.Screen) ?? monitors.Find(m => m.Primary);
 
@@ -277,6 +280,10 @@ public partial class MainWindow : Window
 
     nint WndProc(nint hwnd, int msg, nint wParam, nint lParam, ref bool handled)
     {
+        // Explorer peut aussi changer la zone utile depuis les paramètres de Windows.
+        // Attendre la fin du message pour ne pas rappeler le shell pendant la modification.
+        if (msg == WM_SETTINGCHANGE && wParam == SPI_SETWORKAREA && !Trial.Test)
+            Dispatcher.BeginInvoke(WorkAreaChanged);
         if (msg == 0x0084 && OutsidePill(lParam)) // WM_NCHITTEST : l'ombre laisse passer la souris
         {
             handled = true;
@@ -286,6 +293,13 @@ public partial class MainWindow : Window
         if (expanded) Collapse(restoreFocus: true); else Expand();
         handled = true;
         return 0;
+    }
+
+    void WorkAreaChanged()
+    {
+        if (shuttingDown) return;
+        if (!Pill.IsMouseCaptured) Center();
+        if (SettingsMenu.IsVisible) RefreshTaskbar();
     }
 
     // --- Ouverture / fermeture ---
@@ -436,6 +450,7 @@ public partial class MainWindow : Window
         if (recording) { CaptureKey(e); return; }
         if (Keyboard.FocusedElement is Slider && e.Key is Key.Left or Key.Right or Key.Up or Key.Down) return;
         if (Keyboard.FocusedElement is TextBox && e.Key is not (Key.Escape or Key.Tab)) return;
+        if (SettingsMenu.IsVisible && Keyboard.FocusedElement is Button && e.Key is Key.Space or Key.Enter) return;
         if (MixTab.IsVisible && e.Key is Key.Enter or Key.Delete) return;
         if (e.Key == Key.Tab && !SettingsMenu.IsVisible && Keyboard.Modifiers is ModifierKeys.None or ModifierKeys.Shift)
         {
@@ -469,11 +484,19 @@ public partial class MainWindow : Window
         Apply();
     }
 
+    // Si la boucle WPF se termine avant la fermeture, passer quand même par OnClosed
+    // pour libérer la surveillance des captures et rendre les notifications à Windows.
+    public void Dispose()
+    {
+        if (!shuttingDown) Close();
+    }
+
     // Sans île, Windows doit pouvoir afficher lui-même les notifications, sinon une alerte passerait inaperçue.
     // Ici plutôt que sur Quitter : Alt + F4 et la fermeture de session passent aussi par là.
     protected override void OnClosed(EventArgs e)
     {
         shuttingDown=true;
+        SystemEvents.DisplaySettingsChanged -= DisplayChanged;
         CompositionTarget.Rendering -= Step;
         RemoveGlass();
         StopCaptureFocus();
@@ -578,6 +601,7 @@ public partial class MainWindow : Window
             new Choice(Strings.Always, settings.Quiet, ToggleQuiet),
             new Choice(Strings.InFullScreen, settings.QuietFullscreen, ToggleQuietFullscreen),
         };
+        if (SettingsMenu.IsVisible) RefreshTaskbar();
         SideRow.Content = new Choice(Strings.FlatOnSide, settings.FlatOnSide, () =>
         {
             settings.FlatOnSide = !settings.FlatOnSide;
@@ -596,6 +620,22 @@ public partial class MainWindow : Window
         AppsHeader.Tag = named.Count > 0 ? Strings.OutOf(named.Count(a => a.Value.Show), named.Count) : "";
         AppList.ItemsSource = named.OrderBy(a => a.Value.Name)
             .Select(a => new Choice(a.Value.Name, a.Value.Show, () => ChooseApp(a.Key, !a.Value.Show))).ToList();
+    }
+
+    void RefreshTaskbar(bool? requested = null)
+    {
+        var autoHide = Taskbar.AutoHide(requested);
+        TaskbarRow.IsEnabled = autoHide.HasValue;
+        TaskbarRow.Content = TaskbarChoice(autoHide, requested, RefreshTaskbar);
+    }
+
+    internal static Choice TaskbarChoice(bool? autoHide, bool? requested, Action<bool?> apply)
+    {
+        if (!autoHide.HasValue)
+            return new(Strings.HideTaskbar, false, () => { }, Strings.TaskbarUnavailable);
+        var failed = requested.HasValue && requested != autoHide;
+        return new(Strings.HideTaskbar, autoHide.Value, () => apply(!autoHide.Value),
+            failed ? Strings.TaskbarFailed : Strings.TaskbarHint);
     }
 
     void ChooseApp(string id, bool show)

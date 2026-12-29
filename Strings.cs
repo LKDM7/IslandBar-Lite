@@ -25,6 +25,10 @@ public static class Strings
     public static string InFullScreen => T("En plein écran", "In full screen");
     public static string Off => T("Désactivé", "Off");
     public static string On => T("Activé", "On");
+    public static string HideTaskbar => T("Masquer automatiquement la barre des tâches", "Automatically hide the taskbar");
+    public static string TaskbarHint => T("Windows garde ce choix après la fermeture de Lite", "Windows keeps this setting after you quit Lite");
+    public static string TaskbarUnavailable => T("Explorateur indisponible. Rouvre les réglages.", "Explorer unavailable. Reopen settings.");
+    public static string TaskbarFailed => T("Modification refusée. Vérifie les réglages Windows.", "Change failed. Check Windows settings.");
     public static string FlatOnSide => T("Barre horizontale sur les côtés", "Horizontal bar on the sides");
     public static string FlatOnSideHint => T("Posée contre un côté, elle ne se met plus debout", "Against a side of the screen, it no longer stands up");
     public static string ShowFrom => T("Applications", "Apps");

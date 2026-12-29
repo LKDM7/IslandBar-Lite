@@ -20,7 +20,7 @@
     <img src="assets/demo/home-en.gif" width="460" alt="The volume rises from 32% to 72%. Playback pauses and resumes, then the bar collapses to show the current track and notification count.">
   </picture>
 </p>
-<p align="center"><em>IslandBar Lite 1.10.1 · All demos use sample data</em></p>
+<p align="center"><em>IslandBar Lite demos use sample data</em></p>
 
 ## Install
 
@@ -28,7 +28,9 @@ Download [IslandBar-Lite-Setup.exe](https://github.com/LKDM7/IslandBar-Lite/rele
 
 Press **Ctrl + Alt** plus the key to the left of **1** to open or close the panel. Use **Tab** or **Shift + Tab** to switch tabs. On the compact bar, scroll to change the player volume or middle-click to pause and resume.
 
-Hide either tab under **Settings → Modules**. Turn both off to return to the compact layout with the player, mixer and notifications. [Release notes for 1.10.1 in French](releases/v1.10.1.md).
+Hide either tab under **Settings → Modules**. Turn both off to return to the compact layout with the player, mixer and notifications.
+
+To keep the Windows taskbar visible, right-click IslandBar and turn off **System → Automatically hide the taskbar**. Windows keeps this setting after you quit Lite. [Release notes for 1.11.0 in French](releases/v1.11.0.md).
 
 ## Gather files on the Shelf
 

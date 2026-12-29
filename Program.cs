@@ -52,7 +52,9 @@ static class Program
 
         // Sans la carte graphique : 25 Mo de moins, et pas plus de CPU pour une fenêtre aussi petite.
         RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly;
-        return new Application().Run(new MainWindow());
+        var application = new Application();
+        using var window = new MainWindow();
+        return application.Run(window);
     }
 
 }

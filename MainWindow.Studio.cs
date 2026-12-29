@@ -68,15 +68,15 @@ public partial class MainWindow
     }
 
     [DllImport("user32", CharSet = CharSet.Unicode, ExactSpelling = true)]
-    static extern int GetKeyNameTextW(int param, System.Text.StringBuilder text, int size);
+    static extern int GetKeyNameTextW(int param, [Out] char[] text, int size);
 
     static string DefaultKeyName()
     {
         if (Trial.Isolated && !Trial.Test) return "I";
         // Le même emplacement physique peut porter ², ` ou une autre touche selon le clavier.
-        var name = new System.Text.StringBuilder(64);
-        return GetKeyNameTextW((int)ScanCodeSquare << 16, name, name.Capacity) > 0
-            ? name.ToString() : T("touche à gauche du 1", "key left of 1");
+        var name = new char[64];
+        var length = GetKeyNameTextW((int)ScanCodeSquare << 16, name, name.Length);
+        return length > 0 ? new string(name, 0, length) : T("touche à gauche du 1", "key left of 1");
     }
 
     string ShortcutName() => settings.Shortcut == 0 ? "Ctrl + Alt + " + DefaultKeyName()

@@ -159,6 +159,7 @@ static class Tests
             && JsonSerializer.Serialize(Settings.Parse("{\"Mail\":\"a\",\"Tabs\":[\"b\"]}")).Contains("\"Mail\":\"a\",\"Tabs\":[\"b\"]") // clés inconnues gardées
             && !Settings.BannerOff("appli-qui-n-existe-pas")
             && SettingsLocked()
+            && TaskbarSettings()
             && AppVolume.ProcessName(uint.MaxValue) == ""
             && AppVolume.ProcessOf("Spotify.exe") == "Spotify"
             && AppVolume.ProcessOf("SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify") == "Spotify"
@@ -196,6 +197,7 @@ static class Tests
                 if (CultureInfo.CurrentCulture != other ||
                     Strings.Home != (french ? "Accueil" : "Home") ||
                     Strings.Settings != (french ? "Réglages" : "Settings") ||
+                    Strings.HideTaskbar != (french ? "Masquer automatiquement la barre des tâches" : "Automatically hide the taskbar") ||
                     Strings.Percent(42) != (french ? "42 %" : "42%") ||
                     Task.Run(() => Strings.MemoTab).Result != (french ? "Bloc-notes" : "Notepad"))
                     throw new InvalidOperationException($"Langue incorrecte pour {tag}");
@@ -208,6 +210,34 @@ static class Tests
             CultureInfo.CurrentUICulture = previous;
             CultureInfo.CurrentCulture = region;
         }
+    }
+
+    static bool TaskbarSettings()
+    {
+        // Tester le cycle complet sans modifier la barre des tâches du poste de test.
+        bool? requested = null;
+        void Set(bool? value) => requested = value;
+        var masked = MainWindow.TaskbarChoice(true, null, Set);
+        if (!masked.On || requested != null || masked.Hint != Strings.TaskbarHint) return false;
+        masked.Pick();
+        if (requested != false) return false;
+        var visible = MainWindow.TaskbarChoice(false, requested, Set);
+        if (visible.On || visible.Hint != Strings.TaskbarHint) return false;
+        visible.Pick();
+        if (requested != true) return false;
+        var refused = MainWindow.TaskbarChoice(false, requested, Set);
+        if (refused.On || refused.Hint != Strings.TaskbarFailed) return false;
+        var missing = MainWindow.TaskbarChoice(null, null, Set);
+        missing.Pick();
+        if (requested != true || missing.Hint != Strings.TaskbarUnavailable) return false;
+
+        // Seul le bit ABS_AUTOHIDE change, même si Explorer fournit d’autres indicateurs.
+        for (nint flags = 0; flags < 8; ++flags)
+        {
+            if (Taskbar.WithAutoHide(flags, true) != (flags | 1)) return false;
+            if (Taskbar.WithAutoHide(flags, false) != (flags & ~1)) return false;
+        }
+        return true;
     }
 
     static bool MotionAndProfiles()

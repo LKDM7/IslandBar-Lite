@@ -233,7 +233,8 @@
         <!-- Ligne à interrupteur : vert allumé, gris éteint, toute la ligne cliquable ; Hint en gris dessous s'il y en a un.
              L'état vient seulement de On : aucun état gardé dans la ligne, qui suit donc toujours le réglage. -->
         <DataTemplate x:Key="SwitchRow">
-            <Button Style="{StaticResource Setting}" Click="ChoiceClick" AutomationProperties.Name="{Binding Name}" AutomationProperties.ItemStatus="{Binding State}">
+            <Button Style="{StaticResource Setting}" Click="ChoiceClick" Focusable="True" AutomationProperties.Name="{Binding Name}"
+                    AutomationProperties.ItemStatus="{Binding State}" AutomationProperties.HelpText="{Binding Hint}">
                 <DockPanel>
                     <Border x:Name="Track" DockPanel.Dock="Right" Tag="{Binding On, NotifyOnTargetUpdated=True}" TargetUpdated="SwitchChanged" Loaded="SwitchChanged" Width="30" Height="18" CornerRadius="9" Background="#40FFFFFF" VerticalAlignment="Center" Margin="14,0,0,0">
                         <Border x:Name="Knob" Width="14" Height="14" CornerRadius="7" Background="White" HorizontalAlignment="Left" Margin="2,0"/>
@@ -245,6 +246,9 @@
                 </DockPanel>
             </Button>
             <DataTemplate.Triggers>
+                <Trigger SourceName="Track" Property="IsEnabled" Value="False">
+                    <Setter TargetName="Track" Property="Visibility" Value="Hidden"/>
+                </Trigger>
                 <DataTrigger Binding="{Binding Hint}" Value="{x:Null}">
                     <Setter TargetName="Hint" Property="Visibility" Value="Collapsed"/>
                 </DataTrigger>
@@ -643,6 +647,8 @@
                                 </Border>
                                 <Rectangle Style="{StaticResource Rule}"/>
                             </StackPanel>
+                            <ContentControl x:Name="TaskbarRow" ContentTemplate="{StaticResource SwitchRow}" Focusable="False"/>
+                            <Rectangle Style="{StaticResource Rule}"/>
                             <ContentControl x:Name="SideRow" ContentTemplate="{StaticResource SwitchRow}" Focusable="False"/>
                             <Rectangle Style="{StaticResource Rule}"/>
                             <!-- Cherche une version plus récente sans attendre le relevé des 6 heures, voir UpdateClick -->

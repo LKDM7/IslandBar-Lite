@@ -20,7 +20,7 @@
     <img src="assets/demo/home-fr.gif" width="460" alt="Le volume passe de 32 à 72 %. Le lecteur se met en pause puis reprend, et la barre se réduit au titre en cours et au nombre de notifications.">
   </picture>
 </p>
-<p align="center"><em>IslandBar Lite 1.10.1 · Démonstrations avec des données fictives</em></p>
+<p align="center"><em>Démonstrations d’IslandBar Lite avec des données fictives</em></p>
 
 ## Installation
 
@@ -28,7 +28,9 @@ Télécharge [IslandBar-Lite-Setup.exe](https://github.com/LKDM7/IslandBar-Lite/
 
 Appuie sur **Ctrl + Alt** et la touche à gauche du **1** pour ouvrir ou fermer le panneau (**²** sur un clavier AZERTY français). Utilise **Tab** ou **Maj + Tab** pour changer d’onglet. Sur la barre réduite, la molette règle le volume du lecteur et le clic central met la musique en pause ou la relance.
 
-Dans **Réglages → Modules**, masque les onglets que tu n’utilises pas. Si tu désactives les deux, la barre retrouve sa disposition sans onglets. [Nouveautés de la version 1.10.1](releases/v1.10.1.md).
+Dans **Réglages → Modules**, masque les onglets que tu n’utilises pas. Si tu désactives les deux, la barre retrouve sa disposition sans onglets.
+
+Pour garder la barre des tâches de Windows visible, fais un clic droit sur IslandBar, puis désactive **Système → Masquer automatiquement la barre des tâches**. Windows conserve ce choix après la fermeture de Lite. [Nouveautés de la version 1.11.0](releases/v1.11.0.md).
 
 ## Rassembler des fichiers dans l’Étagère
 
