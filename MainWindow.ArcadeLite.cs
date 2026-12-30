@@ -47,7 +47,9 @@ public partial class MainWindow
         title.Margin = new Thickness(12,0,4,0);
         header.Children.Add(title);
         GamesPanel.Children.Add(header);
-        var help = GameText(T(item.Pack.Help,item.Pack.HelpEn));
+        var help = GameText(item.Table != null ?
+            T("Numéro 35:1 · Ligne entre deux numéros 17:1 · Carré 8:1", "Number 35:1 · Split on a line 17:1 · Corner 8:1")
+            : T(item.Pack.Help,item.Pack.HelpEn));
         help.Margin = new Thickness(3,0,3,7);
         GamesPanel.Children.Add(help);
         if (item.Grid != null) DrawGridGame(item);

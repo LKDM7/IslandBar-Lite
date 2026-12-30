@@ -91,12 +91,11 @@ public partial class MainWindow
                     break;
                 case "roulette":
                     CaptureGameBoard(wheel,offer.Id);
-                    row.Table.Choosing=true;
-                    row.Table.Bet=BetKind.Number;
-                    DrawGames();
-                    await snapshot("games-numbers",310,null);
-                    key(Key.Right);
                     key(Key.Enter);
+                    key(Key.Up);
+                    key(Key.Enter);
+                    Check(row.Table.Total==2,"Deux mises");
+                    await snapshot("games-numbers",310,null);
                     key(Key.Space);
                     await Task.Delay(TimeSpan.FromMilliseconds(2800));
                     Check(row.Table.Result is >=0 and <=36 && !row.Table.Spinning,"Lancer");

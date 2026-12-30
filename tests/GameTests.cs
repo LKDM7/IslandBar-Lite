@@ -190,21 +190,34 @@ static class GameTests
                 break;
             case "roulette":
                 var table=entry.Table;
-                foreach(var kind in Enum.GetValues<BetKind>())
+                var cells=(from y in Enumerable.Range(0,5) from x in Enumerable.Range(0,14) select Roulette.Cell(x,y)).Distinct().ToList();
+                Check(cells.Count==49 && cells.All(b=>b.Valid),"Tapis complet");
+                foreach(var bet in cells)
                 {
-                    table.Bet=kind;
-                    int count=Enumerable.Range(0,37).Count(table.Wins);
-                    Check(count==(kind==BetKind.Number ? 1 : 18) && table.Wins(0)==(kind==BetKind.Number),"Zéro et chances simples");
+                    int count=Enumerable.Range(0,37).Count(n=>table.Wins(bet,n));
+                    Check(count*(bet.Odds+1)==36 && table.Wins(bet,0)==(bet==new Wager(BetKind.Number,0)),"Chances et zéro");
                 }
+                var junctions=Roulette.Junctions().ToArray();
+                Check(junctions.Select(j=>j.Bet).Distinct().Count()==82,"60 chevaux et 22 carrés");
+                foreach (var (bet,x,y,w,h) in junctions)
+                {
+                    var covered=from dx in Enumerable.Range(0,w) from dy in Enumerable.Range(0,h)
+                                select Roulette.Cell(x+dx,y+dy).Value;
+                    Check(bet.Valid && bet.Odds==(w*h==2 ? 17 : 8) &&
+                        covered.Order().SequenceEqual(Enumerable.Range(0,37).Where(n=>table.Wins(bet,n))),"Jonction du tapis");
+                }
+                Check(!table.Place(new(BetKind.Split,3,4)) && !table.Place(new(BetKind.Split,0,4))
+                    && !table.Place(new(BetKind.Corner,33)) && !table.Place(new(BetKind.Corner,3)),"Cases non voisines");
+                Check(!table.Spin(new Random()),"Pas de tour à vide");
                 for(int n=0;n<37;n++)
                 {
-                    table.Selected=n;
+                    table.Place(new(BetKind.Number,n));
                     int prev=table.Balance;
                     Check(table.Spin(new Pocket(Array.IndexOf(rules.Wheel,n))) && table.Result==n
                         && table.Balance==prev+35 && table.Gain==35,"Paiement d’un numéro");
                 }
-                table.Bet=BetKind.Black;
-                table.Stake=5;
+                table.SelectChip(5);
+                table.Place(new(BetKind.Black));
                 Check(table.Spin(new Pocket(Array.IndexOf(rules.Wheel,0))) && table.Gain==-5,"Zéro perdant sur noir");
                 table.Spinning=true;
                 Check(!table.Spin(new Random()),"Blocage du double lancer");

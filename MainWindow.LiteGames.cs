@@ -257,8 +257,8 @@ public partial class MainWindow
         button.Padding = new Thickness(0);
         button.ToolTip = $"{name}\n{item.Description}  ·  " + T($"{item.Bytes:N0} o", $"{item.Bytes:N0} B");
         AutomationProperties.SetHelpText(button, item.Description);
-        var content = new StackPanel { Width = compact ? 103 : 154, Margin = compact ? new Thickness(0,9,0,8) : new Thickness(0,14,0,10) };
-        content.Children.Add(GameCover(item, compact ? 70 : 94));
+        var content = new StackPanel { Width = compact ? 103 : 154, Margin = compact ? new Thickness(0,7,0,6) : new Thickness(0,14,0,10) };
+        content.Children.Add(GameCover(item, compact ? 64 : 94));
         var caption = new DockPanel { Margin = new Thickness(1,compact ? 7 : 10,1,0) };
         var icon = new System.Windows.Shapes.Path
         {
@@ -302,6 +302,9 @@ public partial class MainWindow
         }
         header.Children.Add(GameText(catalog ? T("Catalogue", "Catalog") : T("Mes jeux", "My games"), 16, true));
         GamesPanel.Children.Add(header);
+        var packs=MakeGameButton(PacksTitle,()=>ShowPacks(GamesPanel));
+        packs.Margin=new Thickness(3,0,0,8);
+        GamesPanel.Children.Add(packs);
 
         string status = busy ? downloading == null ? T("Actualisation du catalogue…", "Refreshing catalog…")
             : T("Téléchargement et vérification…", "Downloading and verifying…") : gameMessage;
@@ -514,7 +517,7 @@ public partial class MainWindow
         if (e.Key == Key.Escape)
         {
             if (ActiveArcade?.Sudoku is { Choosing:true } grid) { grid.Choosing=false; DrawGames(); return true; }
-            if (ActiveArcade?.Table is { Choosing:true } table) { table.Choosing=false; DrawGames(); return true; }
+            if (ActiveArcade?.Table is { Cursor:not null } table) { table.Cursor=null; DrawGames(); return true; }
             if (browsingCatalog && library.Count > 0) { BrowseGames(false); return true; }
             if (openGame == null && pendingRemoval == null) return false;
             BackToGames();

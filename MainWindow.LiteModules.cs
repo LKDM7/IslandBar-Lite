@@ -105,7 +105,7 @@ public partial class MainWindow
     {
         PlaceLiteHeader(settingsOpen);
         var visible = settingsOpen ? null : page;
-        if (!expanded || visible != LiteGamesTab) PauseArcade();
+        if (!expanded || visible != LiteGamesTab) { ClosePacks(); PauseArcade(); }
         if (visible != MemoTab && memoSave.IsEnabled) SaveMemo();
         if (Keyboard.FocusedElement == MemoBox && visible != MemoTab) Keyboard.ClearFocus();
         LiteMusic.Visibility = NotesSection.Visibility = VisibleIf(visible == LiteMusic);

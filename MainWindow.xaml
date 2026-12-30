@@ -64,6 +64,32 @@
             <EventSetter Event="LostMouseCapture" Handler="ButtonFeedback"/>
         </Style>
 
+        <Style x:Key="RouletteCell" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Margin" Value="1"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid Background="Transparent">
+                            <Border Background="{TemplateBinding Background}" CornerRadius="4"/>
+                            <Border x:Name="Highlight" CornerRadius="4" BorderThickness="1.5" BorderBrush="{TemplateBinding BorderBrush}"/>
+                            <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Stretch"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Highlight" Property="Background" Value="#22FFFFFF"/>
+                                <Setter TargetName="Highlight" Property="BorderBrush" Value="#D0FFFFFF"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Highlight" Property="Background" Value="#45FFFFFF"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style x:Key="Flat" TargetType="Button" BasedOn="{StaticResource ButtonMotion}">
             <Setter Property="Focusable" Value="False"/>
             <Setter Property="Cursor" Value="Hand"/>
@@ -739,7 +765,10 @@
                 </ScrollViewer>
                 <ScrollViewer x:Name="LiteGamesTab" Margin="16,8,16,6" MaxHeight="540" Visibility="Collapsed"
                               Focusable="False" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled">
-                    <StackPanel x:Name="GamesPanel"/>
+                    <StackPanel>
+                        <StackPanel x:Name="PackPanel" Visibility="Collapsed"/>
+                        <StackPanel x:Name="GamesPanel"/>
+                    </StackPanel>
                 </ScrollViewer>
                 <!-- Onglet Notes : enregistré une seconde après la dernière frappe, et à la fermeture du panneau -->
                 <StackPanel x:Name="MemoTab" Margin="18,12,18,0" Visibility="Collapsed">

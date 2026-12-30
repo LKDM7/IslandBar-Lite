@@ -9,10 +9,44 @@ namespace IslandBar;
 // Une ligne par cas dans une seule chaîne de && : en cas d'échec, couper la chaîne en deux pour trouver la ligne.
 static class Tests
 {
+    static async Task CheckPacks()
+    {
+        var temp=System.IO.Directory.CreateTempSubdirectory("IslandBar-Arcade-");
+        try
+        {
+            byte[] data=[];
+            var store=new GameStore(temp.FullName,(_,token)=>Task.FromResult(data),true);
+            GameOffer Version(int n)
+            {
+                data=JsonSerializer.SerializeToUtf8Bytes(new { format=3,id="test",version=n,html="<p>Offline</p>" });
+                return new GameOffer("test",n,"Jeu","Game","Essai","Demo",data.Length,
+                    Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(data)));
+            }
+            var first=Version(1);
+            await store.Install(first,default);
+            var second=Version(2);
+            data[0]^=1;
+            try { await store.Install(second,default); throw new Exception("Damaged pack installed"); }
+            catch (System.IO.InvalidDataException) { }
+            if ((await store.Open("test",default)).Offer.Version!=1) throw new Exception("Previous pack lost");
+            second=Version(2);
+            try { GameStore.Decode(second,data); throw new Exception("Format 3 in legacy gallery"); }
+            catch (System.IO.InvalidDataException) { }
+            await store.Install(second,default);
+            var offline=new GameStore(temp.FullName,(_,_)=>throw new Exception("Network request"),true);
+            var saved=await offline.Open("test",default);
+            if (saved.Pack.Version!=2 || saved.Pack.Html!="<p>Offline</p>") throw new Exception("Offline pack");
+            offline.Remove("test");
+            if (offline.LocalIds().Any()) throw new Exception("Pack removal");
+        }
+        finally { temp.Delete(true); }
+    }
+
     [STAThread]
     static int Main()
     {
         GameTests.Run().GetAwaiter().GetResult();
+        CheckPacks().GetAwaiter().GetResult();
         var t = new DateTime(2026, 1, 1);
         var main = new Monitor(@"\\.\DISPLAY1", 0, 0, 2560, 1392, true);
         var side = new Monitor(@"\\.\DISPLAY2", -1920, 156, 1920, 1236, false);

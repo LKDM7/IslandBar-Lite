@@ -345,6 +345,7 @@ public sealed partial class MainWindow : Window, IDisposable
     void Collapse(bool restoreFocus)
     {
         if (!expanded) return;
+        ClosePacks();
         expanded = false;
         CancelSeek();
         StopProgress();
@@ -477,6 +478,11 @@ public sealed partial class MainWindow : Window, IDisposable
     {
         if (!expanded) return;
         if (recording) { CaptureKey(e); return; }
+        if (PackPanel.IsVisible)
+        {
+            if (e.Key==Key.Escape) { ReturnFromPack(); e.Handled=true; }
+            return;
+        }
         if (LiteGamesTab.IsVisible)
         {
             if (e.Key is Key.Enter or Key.Space && Keyboard.FocusedElement is Button button && LiteGamesTab.IsAncestorOf(button)) return;
@@ -548,6 +554,7 @@ public sealed partial class MainWindow : Window, IDisposable
     protected override void OnClosed(EventArgs e)
     {
         shuttingDown=true;
+        ClosePacks();
         LeaveGameLibrary();
         SystemEvents.DisplaySettingsChanged -= DisplayChanged;
         wave.Stop();

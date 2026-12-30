@@ -34,6 +34,10 @@ To keep the Windows taskbar visible, right-click IslandBar and turn off **System
 
 ## Choose your mini-games
 
+Choose **Game downloads** for the standalone versions of Slots and Plinko. **Refresh** checks for new games and updates. Choose **Download**, **Play** or **Update**. The first release with this option requires an app update and Microsoft Edge WebView2. Compatible games can then change independently of IslandBar. Closing the player ends the session.
+
+Opening this catalog contacts [IslandBar Games](https://github.com/LKDM7/IslandBar-Games) on GitHub. IslandBar verifies each downloaded file against its catalog entry. Games stay in `%LOCALAPPDATA%\IslandBar\Arcade` for offline use until removed. The player uses its own WebView2 profile in `ArcadeBrowser`. It does not send game scores to the catalog.
+
 Open **Games**. If you haven’t installed any games, the catalog opens first. Select a thumbnail to download the game. It appears in **My games** after the file is verified. Choose **Play** to play right in the bar, even offline.
 
 <p align="center">
@@ -49,7 +53,7 @@ Use the arrow keys or swipe to move. In timed games, **Space** starts or pauses 
 - In **Mines**, left-click to open a cell or right-click to flag it. In **Merge**, use **Backspace** to undo a move.
 - Play **Glimmer and Crossing** with the mouse or the arrow keys and **Space**. **Ctrl + Z** undoes a move and **R** restarts the level.
 - In **Sudoku**, press **P** to choose from 15 puzzles, select a cell and type a digit. **Delete** clears the cell, **Ctrl + Z** undoes a move and **H** reveals a hint.
-- **Blackjack and Roulette** each start with 100 play chips. There are no purchases or real-money payouts. In Blackjack, **Space** deals or hits, **Enter** stands and **D** doubles. In Roulette, choose a color, parity or number, select a stake and press **Spin**.
+- **Blackjack and Roulette** each start with 100 play chips. There are no purchases or real-money payouts. In Blackjack, **Space** deals or hits, **Enter** stands and **D** doubles. In Roulette, choose a chip and click a number (35:1), a shared edge (17:1) or a four-way corner (8:1). Right-click to remove a chip. Press **Space** to spin and use **Rebet** to repeat the previous bets. At zero, the balance resets to 100 chips automatically.
 
 ## Gather files on the Shelf
 
