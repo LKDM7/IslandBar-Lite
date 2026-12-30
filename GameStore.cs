@@ -6,7 +6,7 @@ using System.Text.Json;
 
 namespace IslandBar;
 
-// Le catalogue ne fournit jamais d'URL, de chemin ou de code à exécuter.
+// Aucun chemin ni URL fournis par les catalogues. Les contenus autonomes ont leur propre dépôt local.
 internal sealed record GameOffer(string Id, int Version, string Name, string NameEn, string Summary,
     string SummaryEn, int Bytes, string Sha256, string CoverSha256 = null)
 {
@@ -19,7 +19,7 @@ internal sealed record GameOffer(string Id, int Version, string Name, string Nam
 internal sealed record GameCatalog(int Format, GameOffer[] Games);
 internal sealed record InstalledGame(GameOffer Offer, byte[] Content);
 
-internal sealed class GameStore(string directory, Func<string, CancellationToken, Task<byte[]>> fetch)
+internal sealed class GameStore(string directory, Func<string, CancellationToken, Task<byte[]>> fetch, bool independent=false)
 {
     const int Limit = 128 * 1024;
     internal const string Catalog = "catalog.json";
@@ -34,6 +34,8 @@ internal sealed class GameStore(string directory, Func<string, CancellationToken
     };
 
     internal static GameStore Default() => new(Folder, Download);
+    internal static GameStore Arcade() => new(Path.Combine(Path.GetDirectoryName(Folder),"Arcade"),
+        (file,token)=>Download("packs/"+file,token),true);
 
     static async Task<byte[]> Download(string file, CancellationToken token)
     {
@@ -83,7 +85,7 @@ internal sealed class GameStore(string directory, Func<string, CancellationToken
         return catalog.Games;
     }
 
-    internal static GamePack Decode(GameOffer game, byte[] bytes)
+    internal static GamePack Decode(GameOffer game, byte[] bytes, bool independent=false)
     {
         Check(game);
         if (bytes == null || bytes.Length != game.Bytes ||
@@ -91,7 +93,12 @@ internal sealed class GameStore(string directory, Func<string, CancellationToken
             throw new InvalidDataException();
         var pack = JsonSerializer.Deserialize<GamePack>(bytes, Options);
         if (pack == null || pack.Id != game.Id || pack.Version != game.Version) throw new InvalidDataException();
-        pack.Validate();
+        if (independent)
+        {
+            if (pack.Format!=3 || string.IsNullOrWhiteSpace(pack.Html) || pack.Html.Length>96000 ||
+                pack.Html.Contains('\0') || pack.Options!=null || pack.Rule!=null) throw new InvalidDataException();
+        }
+        else pack.Validate();
         return pack;
     }
 
@@ -154,7 +161,7 @@ internal sealed class GameStore(string directory, Func<string, CancellationToken
     {
         Check(offer);
         var data = await fetch(offer.FileName, token).ConfigureAwait(false);
-        var pack = Decode(offer, data);
+        var pack = Decode(offer, data, independent);
         await Save(GamePath(offer.Id), JsonSerializer.SerializeToUtf8Bytes(new InstalledGame(offer, data), Options), token).ConfigureAwait(false);
         return pack;
     }
@@ -174,7 +181,7 @@ internal sealed class GameStore(string directory, Func<string, CancellationToken
         var data = await Read(GamePath(id), 2 * Limit, token).ConfigureAwait(false);
         var item = JsonSerializer.Deserialize<InstalledGame>(data, Options);
         if (item?.Offer?.Id != id) throw new InvalidDataException();
-        return (item.Offer, Decode(item.Offer, item.Content));
+        return (item.Offer, Decode(item.Offer, item.Content, independent));
     }
 
     internal void Remove(string id) => File.Delete(GamePath(id));

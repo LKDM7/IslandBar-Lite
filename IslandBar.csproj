@@ -21,6 +21,7 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="IslandBar.Tests" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4402.50" />
   </ItemGroup>
   <ItemGroup>
     <!-- Le logo des messages de l'appli elle-même (mise à jour), voir MainWindow.RoundLogo -->

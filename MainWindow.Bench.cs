@@ -66,6 +66,68 @@ public partial class MainWindow
             SetAccent(NoArt);
             TimeRow.Visibility = Visibility.Collapsed;
             expanded = true;
+            if (Environment.GetCommandLineArgs().Contains("--packs-test"))
+            {
+                string source=Path.Combine(Environment.GetEnvironmentVariable("ISLANDBAR_GAMES_DIR")??"test-games","packs");
+                var tmp=Directory.CreateTempSubdirectory("IslandBar-packs-");
+                bool offline=false;
+                packStore=new GameStore(tmp.FullName,(path,token)=>offline ? throw new IOException("offline") :
+                    File.ReadAllBytesAsync(Path.Combine(source,path),token),true);
+                gameStore=new GameStore(tmp.FullName,(_,_)=>throw new IOException("offline"));
+                ShowTab(LiteGamesTab);
+                ShowPacks(GamesPanel);
+                async Task WaitPacks()
+                {
+                    for(int i=0;i<100 && packRequest!=null;i++) await Task.Delay(50);
+                    if (packRequest!=null) throw new TimeoutException("Packs");
+                }
+                await WaitPacks();
+                if (packOffers.Length<2) throw new InvalidOperationException("No catalog");
+                await Snapshot("packs-open",320);
+                foreach(var offer in packOffers) await RefreshPacks(offer);
+                offline=true;
+                await RefreshPacks();
+                if (installedPacks.Count!=packOffers.Length) throw new InvalidOperationException("Offline packs");
+                await Snapshot("packs-installed",320);
+                foreach (var (offer,pack) in installedPacks.Values)
+                {
+                    // En test seulement, le document simule les commandes dans son propre cadre.
+                    var test=pack.Html;
+                    if (offer.Id is "plinko" or "slots")
+                        test+="""
+                            <script>
+                            (async()=>{
+                              const initial=document.querySelector('#balance').textContent;
+                              window.reduceMotion=true;
+                              document.querySelector('#launch').click();
+                              if (typeof balls!=='undefined') {
+                                window.dispatchEvent(new KeyboardEvent('keydown',{code:'Space',repeat:true}));
+                                if (balls.length!==2) throw Error('Repeat');
+                              }
+                              await new Promise(resolve=>setTimeout(resolve,300));
+                              if (!document.querySelector('#result').textContent || document.querySelector('#launch').disabled ||
+                                  !initial) throw Error('Controls');
+                              parent.postMessage('verified','*');
+                            })();
+                            </script>
+                            """;
+                    await LaunchPack(offer,pack with { Html=test });
+                    if (packView==null) throw new InvalidOperationException("WebView2");
+                    await Task.Delay(1200);
+                    await using var png=File.Create(Path.Combine(AppContext.BaseDirectory,"pack-"+offer.Id+".png"));
+                    await packView.CoreWebView2.CapturePreviewAsync(Microsoft.Web.WebView2.Core.CoreWebView2CapturePreviewImageFormat.Png,png);
+                    Write($"Pack {offer.Id} {png.Length}");
+                    if (png.Length<3000) throw new InvalidOperationException("Blank game");
+                    if (offer.Id is "slots" or "plinko" && packView.CoreWebView2.DocumentTitle!="verified")
+                        throw new InvalidOperationException("Pack controls "+offer.Id);
+                    ReturnFromPack();
+                }
+                ClosePacks();
+                if (packRequest!=null || packView!=null) throw new InvalidOperationException("Pack cleanup");
+                tmp.Delete(true);
+                Write("Packs OK");
+                return;
+            }
             if (Environment.GetCommandLineArgs().Contains("--media-hover-test"))
             {
                 settings.Tiny = false;

@@ -34,6 +34,10 @@ Pour garder la barre des tâches de Windows visible, fais un clic droit sur Isla
 
 ## Choisir ses mini-jeux
 
+Ouvre **Jeux à télécharger** pour les versions autonomes de Machine à sous et Plinko. Choisis **Actualiser**, puis **Télécharger**, **Jouer** ou **Mettre à jour**. La première installation du lecteur nécessite une mise à jour de la barre et Microsoft Edge WebView2. Les jeux compatibles peuvent ensuite évoluer indépendamment d’IslandBar. Quitter le lecteur termine la partie.
+
+L’ouverture de ce catalogue contacte [IslandBar Games](https://github.com/LKDM7/IslandBar-Games) sur GitHub. IslandBar vérifie chaque fichier téléchargé avec l’empreinte du catalogue. Les jeux restent disponibles hors ligne dans `%LOCALAPPDATA%\IslandBar\Arcade` jusqu’à leur retrait. Le lecteur utilise un profil WebView2 dédié dans `ArcadeBrowser`. Les scores ne sont pas envoyés au catalogue.
+
 Ouvre **Jeux**. Si tu n’as encore rien installé, le catalogue s’ouvre directement. Clique sur la vignette du jeu de ton choix pour le télécharger. Une fois le fichier vérifié, le jeu apparaît dans **Mes jeux**. Clique sur **Jouer** pour lancer la partie dans la barre, même hors ligne.
 
 <p align="center">
@@ -49,7 +53,7 @@ Pour les jeux en mouvement, utilise les flèches ou fais glisser le pointeur sur
 - Dans **Démineur**, ouvre une case avec le clic gauche et marque-la avec le clic droit. Dans **Fusion**, utilise **Retour arrière** pour annuler un coup.
 - **Éclats et Traversée** se jouent à la souris ou avec les flèches et **Espace**. **Ctrl + Z** annule un coup et **R** recommence le niveau.
 - Dans **Sudoku**, appuie sur **P** pour choisir parmi 15 grilles, sélectionne une case et saisis un chiffre. **Suppr** efface la case, **Ctrl + Z** annule le dernier coup et **H** donne un indice.
-- **Blackjack et Roulette** utilisent chacun 100 jetons fictifs au démarrage. Il n’y a ni achat ni gain en argent réel. Au blackjack, **Espace** distribue ou tire, **Entrée** permet de rester et **D** double la mise. À la roulette, sélectionne une couleur, la parité ou un numéro, puis une mise et **Lancer**.
+- **Blackjack et Roulette** utilisent chacun 100 jetons fictifs au démarrage. Il n’y a ni achat ni gain en argent réel. Au blackjack, **Espace** distribue ou tire, **Entrée** permet de rester et **D** double la mise. À la roulette, choisis un jeton et clique sur un numéro (35:1), entre deux numéros voisins (17:1) ou au croisement de quatre cases (8:1). Un clic droit retire un jeton. **Espace** lance la roue et **Même mise** reprend les paris du tour précédent. À zéro, le solde revient automatiquement à 100 jetons.
 
 ## Rassembler des fichiers dans l’Étagère
 

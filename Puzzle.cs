@@ -5,7 +5,7 @@ namespace IslandBar;
 // Chaque jeu décrit les cases modifiées par un clic. Les règles ne touchent qu'à la grille.
 internal sealed record TileRule(string From, string To, string NeighborFrom, string NeighborTo, bool RequireNeighbor, int[][] Offsets);
 internal sealed record GamePack(int Format, string Id, int Version, string Help, string HelpEn,
-    string Remaining, TileRule Rule, string[] Levels, ArcadeRules Options = null)
+    string Remaining, TileRule Rule, string[] Levels, ArcadeRules Options = null, string Html = null)
 {
     internal void Validate()
     {
