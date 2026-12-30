@@ -36,6 +36,11 @@ public class Settings
     public bool LiteShelf { get; set; } = true;
     public bool LiteMemo { get; set; } = true;
     public bool LiteSteam { get; set; } = true;
+    public bool LiteGames { get; set; } = true;
+    public Dictionary<string, int> LiteLevels { get; set; } = [];
+    public Dictionary<string, string> LiteGrids { get; set; } = [];
+    public Dictionary<string, int> LiteScores { get; set; } = [];
+    public Dictionary<string, int> LiteRounds { get; set; } = [];
     public string Screen { get; set; } // nom Windows de l'écran choisi ; absent : l'écran principal
     public Point? Bar { get; set; } // milieu de la barre posée à la main ; absent : en haut, au centre de l'écran
     public Side Side { get; set; } // collée contre un côté, à la hauteur de Bar ; None : libre, couchée
@@ -62,6 +67,10 @@ public class Settings
             if (data.Quiet) data.QuietFullscreen = false;
             data.Apps = data.Apps?.Where(kv => kv.Value != null).ToDictionary() ?? [];
             data.Keys ??= [];
+            data.LiteLevels ??= [];
+            data.LiteGrids ??= [];
+            data.LiteScores ??= [];
+            data.LiteRounds ??= [];
             if (data.Bar is Point point && (!double.IsFinite(point.X) || !double.IsFinite(point.Y))) data.Bar = null;
             if (!Enum.IsDefined(data.Side)) data.Side = Side.None;
             var profiles = data.AudioProfiles;

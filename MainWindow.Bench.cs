@@ -382,6 +382,12 @@ public partial class MainWindow
                 Write("Steam OK");
                 return;
             }
+            if (Environment.GetCommandLineArgs().Contains("--games-test"))
+            {
+                await TestGames(Snapshot);
+                Write("Games OK");
+                return;
+            }
             if (Environment.GetCommandLineArgs().Contains("--lite-modules-test"))
             {
                 if (!Trial.Test) throw new InvalidOperationException("Profil de test requis");
@@ -389,7 +395,7 @@ public partial class MainWindow
                 var file = Path.Combine(folder, "Accueil.png");
                 var docs = Path.Combine(folder, "Documents");
                 await Snapshot("lite-home");
-                if (ModuleChoices.Items.Count != 3 || !HomeButton.IsChecked.Value) throw new InvalidOperationException("Accueil");
+                if (ModuleChoices.Items.Count != 4 || !GamesButton.IsVisible || !HomeButton.IsChecked.Value) throw new InvalidOperationException("Accueil");
                 var extra = Path.Combine(folder, "Bloc-notes.png");
                 ShowTab(ShelfTab);
                 await Snapshot("lite-no-folder", 450);
@@ -437,18 +443,22 @@ public partial class MainWindow
                 if (ShelfButton.IsVisible || !MemoButton.IsVisible || page != LiteMusic || shotWatcher != null || !ModuleChoices.IsVisible)
                     throw new InvalidOperationException("Désactivation de l’étagère");
                 Choose(1);
+                if (!GamesButton.IsVisible) throw new InvalidOperationException("Jeux masqués");
+                Choose(3);
                 Unfold(null);
+                ShowTab(LiteGamesTab);
                 ShowTab(ShelfTab);
                 ShowTab(MemoTab);
                 Shelve([docs]);
                 await Snapshot("lite-disabled");
                 if (!LiteMusic.IsVisible || !NotesSection.IsVisible || shelf.First() != file || ShelfButton.IsVisible || MemoButton.IsVisible ||
-                    !GearButton.IsVisible || LiteHeader.IsVisible)
+                    !GearButton.IsVisible || GamesButton.IsVisible || LiteHeader.IsVisible)
                     throw new InvalidOperationException("Modules masqués");
                 GearClick(null, null);
                 if (!SettingsMenu.IsVisible || !GearButton.IsVisible) throw new InvalidOperationException("Retour aux réglages");
                 Choose(1);
                 Choose(0);
+                Choose(3);
                 ShowTab(MemoTab);
                 if (!MemoTab.IsVisible || MemoBox.Text != Memo.Load(Memo.FilePath)) throw new InvalidOperationException("Notes perdues");
                 ShowTab(ShelfTab);

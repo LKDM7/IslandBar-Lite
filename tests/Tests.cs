@@ -12,6 +12,7 @@ static class Tests
     [STAThread]
     static int Main()
     {
+        GameTests.Run().GetAwaiter().GetResult();
         var t = new DateTime(2026, 1, 1);
         var main = new Monitor(@"\\.\DISPLAY1", 0, 0, 2560, 1392, true);
         var side = new Monitor(@"\\.\DISPLAY2", -1920, 156, 1920, 1236, false);
@@ -48,6 +49,7 @@ static class Tests
             && Updater.Parse(Asset("v1.2.0", GoodUrl, "sha256:" + new string('z',64)), new(1,1,0)) == null
             && Updater.Parse("{}", new(1,1,0)) == null
             && DownloadLimits() && DisplayLanguage()
+            && PreserveOtherEdition()
             && MainWindow.ThemeColor("bad") == MainWindow.ThemeColor(null)
             && Settings.Parse("""{"Motion":9,"Radius":-1,"Opacity":0,"Keys":null,"Mods":0,"Shortcut":333}""")
                 is { Motion:2, Radius:12, Opacity:65, Keys.Count:0, Mods:3, Shortcut:0 }
@@ -432,6 +434,19 @@ static class Tests
     }
 
     // Fichier verrouillé (antivirus, sauvegarde) : les défauts servent, mais Save ne doit pas écraser les vrais réglages.
+    static bool PreserveOtherEdition()
+    {
+        const string input = """{"LiteGames":false,"LiteLevels":{"test":4},"LiteGrids":{"test.1.3":"310"},"Tabs":["HomeTab"],"Future":{"enabled":true}}""";
+        var config = Settings.Parse(input);
+        config.Quiet = true;
+        var saved = JsonSerializer.SerializeToElement(config);
+        return saved.GetProperty("Quiet").GetBoolean() && !saved.GetProperty("LiteGames").GetBoolean()
+            && saved.GetProperty("LiteLevels").GetProperty("test").GetInt32() == 4
+            && saved.GetProperty("LiteGrids").GetProperty("test.1.3").GetString() == "310"
+            && saved.GetProperty("Tabs")[0].GetString() == "HomeTab"
+            && saved.GetProperty("Future").GetProperty("enabled").GetBoolean();
+    }
+
     static bool SettingsLocked()
     {
         var path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"islandbar-selftest-settings-{Environment.ProcessId}.json");

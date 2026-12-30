@@ -16,6 +16,7 @@ public partial class MainWindow
     {
         nameof(ShelfTab) => settings.LiteShelf,
         nameof(MemoTab) => settings.LiteMemo,
+        nameof(LiteGamesTab) => settings.LiteGames,
         _ => true
     };
 
@@ -23,6 +24,7 @@ public partial class MainWindow
     {
         ShelfButton.Visibility = VisibleIf(settings.LiteShelf);
         MemoButton.Visibility = VisibleIf(settings.LiteMemo);
+        GamesButton.Visibility = VisibleIf(settings.LiteGames);
         PlaceLiteHeader(SettingsMenu.IsVisible);
         HomeButton.IsChecked = page == LiteMusic && !SettingsMenu.IsVisible;
         Choice[] choices =
@@ -32,7 +34,9 @@ public partial class MainWindow
             new(Strings.MemoTab, settings.LiteMemo, () => ToggleModule(MemoTab),
                 T("Notes et listes enregistrées sur ce PC", "Notes and checklists saved on this PC")),
             new("Steam", settings.LiteSteam, ToggleSteam,
-                T("Suivre les téléchargements et les installations", "Track downloads and installations"))
+                T("Suivre les téléchargements et les installations", "Track downloads and installations")),
+            new(GameTabName, settings.LiteGames, () => ToggleModule(LiteGamesTab),
+                T("Choisir et installer des mini-jeux", "Choose and install mini-games"))
         ];
         ModuleChoices.ItemsSource = choices;
         ModulesHeader.Tag = $"{choices.Count(c => c.On)} / {choices.Length}";
@@ -45,6 +49,11 @@ public partial class MainWindow
             settings.LiteShelf = !settings.LiteShelf;
             if (settings.LiteShelf && !shelfLoaded) LoadShelf();
             if (!settings.LiteShelf) StopShelf();
+        }
+        else if (tab == LiteGamesTab)
+        {
+            settings.LiteGames = !settings.LiteGames;
+            if (!settings.LiteGames) LeaveGameLibrary();
         }
         else
         {
@@ -60,11 +69,11 @@ public partial class MainWindow
     }
 
     void LiteTabClick(object sender, RoutedEventArgs e) =>
-        ShowTab(sender == MemoButton ? MemoTab : sender == ShelfButton ? ShelfTab : LiteMusic);
+        ShowTab(sender == GamesButton ? LiteGamesTab : sender == MemoButton ? MemoTab : sender == ShelfButton ? ShelfTab : LiteMusic);
 
     void NextLiteTab()
     {
-        FrameworkElement[] order = [LiteMusic, ShelfTab, MemoTab];
+        FrameworkElement[] order = [LiteMusic, ShelfTab, MemoTab, LiteGamesTab];
         var tabs = order.Where(t => Enabled(t.Name)).ToArray();
         int step = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift) ? -1 : 1;
         if (tabs.Length > 1) ShowTab(tabs[(Array.IndexOf(tabs, page) + tabs.Length + step) % tabs.Length]);
@@ -76,13 +85,13 @@ public partial class MainWindow
         var changed = page != next || SettingsMenu.IsVisible;
         page = next;
         Unfold(null);
-        if (changed) OpenFrom(page, page == MemoTab ? MemoButton : page == ShelfTab ? ShelfButton : HomeButton);
+        if (changed) OpenFrom(page, page == LiteGamesTab ? GamesButton : page == MemoTab ? MemoButton : page == ShelfTab ? ShelfButton : HomeButton);
     }
 
     // Sans modules, l’engrenage reprend sa place sur la ligne des notifications.
     void PlaceLiteHeader(bool settingsOpen)
     {
-        var tabs = settings.LiteShelf || settings.LiteMemo;
+        var tabs = settings.LiteShelf || settings.LiteMemo || settings.LiteGames;
         LiteTabs.Visibility = VisibleIf(tabs);
         LiteHeader.Visibility = VisibleIf(tabs || settingsOpen);
         LiteSettingsTitle.Visibility = VisibleIf(!tabs && settingsOpen);
@@ -96,6 +105,7 @@ public partial class MainWindow
     {
         PlaceLiteHeader(settingsOpen);
         var visible = settingsOpen ? null : page;
+        if (!expanded || visible != LiteGamesTab) PauseArcade();
         if (visible != MemoTab && memoSave.IsEnabled) SaveMemo();
         if (Keyboard.FocusedElement == MemoBox && visible != MemoTab) Keyboard.ClearFocus();
         LiteMusic.Visibility = NotesSection.Visibility = VisibleIf(visible == LiteMusic);
@@ -104,6 +114,10 @@ public partial class MainWindow
         HomeButton.IsChecked = visible == LiteMusic;
         ShelfButton.IsChecked = visible == ShelfTab;
         MemoButton.IsChecked = visible == MemoTab;
+        GamesButton.IsChecked = visible == LiteGamesTab;
+        LiteGamesTab.Visibility = VisibleIf(visible == LiteGamesTab);
+        if (expanded && visible == LiteGamesTab) ShowGameLibrary();
+        else pendingRemoval = null;
         if (expanded && visible == ShelfTab) ShowShelf();
         else StopShotWatch();
         if (expanded && visible == MemoTab) MemoBox.Focus();

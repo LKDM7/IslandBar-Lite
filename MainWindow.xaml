@@ -500,6 +500,12 @@
                                 <TextBlock Margin="6,0,0,0" Text="{x:Static local:Strings.MemoTab}"/>
                             </StackPanel>
                         </RadioButton>
+                        <RadioButton x:Name="GamesButton" Style="{StaticResource Tab}" Click="LiteTabClick" Background="#2AFFFFFF" AutomationProperties.Name="{x:Static local:MainWindow.GameTabName}">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Style="{StaticResource TabIcon}" Data="F0 M7 4 H17 Q20 4 21 8 L23 17 Q23 21 19 20 L15 16 H9 L5 20 Q1 21 1 17 L3 8 Q4 4 7 4 Z M6 7 V9 H4 V11 H6 V13 H8 V11 H10 V9 H8 V7 Z M14 10 A1.3 1.3 0 1 0 16.6 10 A1.3 1.3 0 1 0 14 10 M17 8 A1.3 1.3 0 1 0 19.6 8 A1.3 1.3 0 1 0 17 8"/>
+                                <TextBlock Margin="6,0,0,0" Text="{x:Static local:MainWindow.GameTabName}"/>
+                            </StackPanel>
+                        </RadioButton>
                     </StackPanel>
                 </DockPanel>
                 <StackPanel x:Name="LiteMusic">
@@ -730,6 +736,10 @@
                     </Border>
                 </StackPanel>
 
+                </ScrollViewer>
+                <ScrollViewer x:Name="LiteGamesTab" Margin="16,8,16,6" MaxHeight="540" Visibility="Collapsed"
+                              Focusable="False" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel x:Name="GamesPanel"/>
                 </ScrollViewer>
                 <!-- Onglet Notes : enregistré une seconde après la dernière frappe, et à la fermeture du panneau -->
                 <StackPanel x:Name="MemoTab" Margin="18,12,18,0" Visibility="Collapsed">

@@ -28,9 +28,28 @@ Télécharge [IslandBar-Lite-Setup.exe](https://github.com/LKDM7/IslandBar-Lite/
 
 Appuie sur **Ctrl + Alt** et la touche à gauche du **1** pour ouvrir ou fermer le panneau (**²** sur un clavier AZERTY français). Utilise **Tab** ou **Maj + Tab** pour changer d’onglet. Sur la barre réduite, la molette règle le volume du lecteur et le clic central met la musique en pause ou la relance.
 
-Dans **Réglages → Modules**, masque les onglets que tu n’utilises pas. Si tu désactives les deux, la barre retrouve sa disposition sans onglets.
+Dans **Réglages → Modules**, masque les onglets que tu n’utilises pas. Si tu désactives Étagère, Bloc-notes et Jeux, la barre retrouve sa disposition sans onglets.
 
-Pour garder la barre des tâches de Windows visible, fais un clic droit sur IslandBar, puis désactive **Système → Masquer automatiquement la barre des tâches**. Windows conserve ce choix après la fermeture de Lite. [Nouveautés de la version 1.11.0](releases/v1.11.0.md).
+Pour garder la barre des tâches de Windows visible, fais un clic droit sur IslandBar, puis désactive **Système → Masquer automatiquement la barre des tâches**. Windows conserve ce choix après la fermeture de Lite. [Nouveautés de la version 1.12.0](releases/v1.12.0.md).
+
+## Choisir ses mini-jeux
+
+Ouvre **Jeux**. Si tu n’as encore rien installé, le catalogue s’ouvre directement. Clique sur la vignette du jeu de ton choix pour le télécharger. Une fois le fichier vérifié, le jeu apparaît dans **Mes jeux**. Clique sur **Jouer** pour lancer la partie dans la barre, même hors ligne.
+
+<p align="center">
+  <img src="assets/demo/games-catalog.png" width="285" alt="Jeux disponibles dans le catalogue et boutons de téléchargement">
+  <img src="assets/demo/games-sudoku.png" width="285" alt="Grille de sudoku et clavier de saisie dans Lite">
+</p>
+
+Pour en choisir un autre, clique sur **Catalogue**. Seuls les jeux qui restent à installer y figurent. **Actualiser** recherche les nouveautés du dépôt [IslandBar Games](https://github.com/LKDM7/IslandBar-Games). Les mises à jour de jeux sont facultatives.
+
+Pour les jeux en mouvement, utilise les flèches ou fais glisser le pointeur sur le plateau. **Espace** démarre ou met en pause la partie. Changer d’onglet ou replier IslandBar la met en pause. **G** ou **Échap** revient à **Mes jeux**. Pour désinstaller un jeu, choisis **Retirer → Supprimer**. Pour masquer l’onglet, désactive **Jeux** dans **Réglages → Modules**.
+
+- **Serpent, Blocs et Labyrinthe** reprennent les commandes de Full. Dans Blocs, **C** échange la pièce en réserve et **Entrée** fait tomber la pièce.
+- Dans **Démineur**, ouvre une case avec le clic gauche et marque-la avec le clic droit. Dans **Fusion**, utilise **Retour arrière** pour annuler un coup.
+- **Éclats et Traversée** se jouent à la souris ou avec les flèches et **Espace**. **Ctrl + Z** annule un coup et **R** recommence le niveau.
+- Dans **Sudoku**, appuie sur **P** pour choisir parmi 15 grilles, sélectionne une case et saisis un chiffre. **Suppr** efface la case, **Ctrl + Z** annule le dernier coup et **H** donne un indice.
+- **Blackjack et Roulette** utilisent chacun 100 jetons fictifs au démarrage. Il n’y a ni achat ni gain en argent réel. Au blackjack, **Espace** distribue ou tire, **Entrée** permet de rester et **D** double la mise. À la roulette, sélectionne une couleur, la parité ou un numéro, puis une mise et **Lancer**.
 
 ## Rassembler des fichiers dans l’Étagère
 
@@ -215,7 +234,8 @@ Discord réserve cette API aux testeurs d'une application non approuvée. Elle r
 
 - Les notes sont stockées en texte brut dans `%APPDATA%\IslandBar\notes.txt` et les chemins des éléments épinglés dans `shelf.txt`, jusqu’à modification ou suppression. Masquer un module conserve ces données. Les vignettes des captures restent en mémoire pendant la session. IslandBar ne transmet ni les notes ni les captures à GitHub ou à Discord.
 
-- Seuls deux services sont contactés : `discord.com`, pour obtenir et renouveler le jeton de connexion, et GitHub, pour chercher les mises à jour toutes les 6 heures et les télécharger. Aucune notification ni aucun nom d'application ne leur est envoyé.
+- Lite contacte `discord.com` pour la connexion Discord et GitHub pour les mises à jour et les jeux. Aucune notification ni aucun nom d’application ne leur est envoyé.
+- À la première ouverture de **Jeux** de chaque session et lors d’une actualisation, Lite demande le catalogue à GitHub et récupère les vignettes qui manquent sur ce PC. Un clic sur une vignette ou sur **Mettre à jour** récupère uniquement le fichier du jeu choisi. Le catalogue, les vignettes et les jeux sont conservés dans `%LOCALAPPDATA%\IslandBar\LiteGames` jusqu’à leur remplacement ou leur suppression. Les niveaux, les grilles de sudoku en cours, les records et le nombre de parties terminées restent dans `settings.json` jusqu’à leur remplacement ou la suppression des réglages, même après le retrait d’un jeu. Les jetons et les autres parties en cours sont conservés en mémoire jusqu’à la fermeture de l’application ou au retrait du jeu. Aucune partie n’est envoyée à GitHub.
 - Une mise à jour n'est installée qu'après un clic, et seulement si son empreinte SHA-256 correspond à celle publiée sur GitHub.
 - IslandBar Lite n'ouvre jamais le micro ni la caméra : elle demande seulement à Windows quelles applications les utilisent. Elle ne reçoit ni son ni image, et n'enregistre rien de cet usage.
 - Au clic sur la pochette, IslandBar Lite lit les titres des onglets du navigateur pour trouver celui qui joue. Ils ne sont ni enregistrés ni envoyés.

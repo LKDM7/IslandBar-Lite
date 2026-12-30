@@ -28,9 +28,28 @@ Download [IslandBar-Lite-Setup.exe](https://github.com/LKDM7/IslandBar-Lite/rele
 
 Press **Ctrl + Alt** plus the key to the left of **1** to open or close the panel. Use **Tab** or **Shift + Tab** to switch tabs. On the compact bar, scroll to change the player volume or middle-click to pause and resume.
 
-Hide either tab under **Settings → Modules**. Turn both off to return to the compact layout with the player, mixer and notifications.
+Hide tabs under **Settings → Modules**. Turn off Shelf, Notepad and Games to return to the compact layout with the player, mixer and notifications.
 
-To keep the Windows taskbar visible, right-click IslandBar and turn off **System → Automatically hide the taskbar**. Windows keeps this setting after you quit Lite. [Release notes for 1.11.0 in French](releases/v1.11.0.md).
+To keep the Windows taskbar visible, right-click IslandBar and turn off **System → Automatically hide the taskbar**. Windows keeps this setting after you quit Lite. [Release notes for 1.12.0 in French](releases/v1.12.0.md).
+
+## Choose your mini-games
+
+Open **Games**. If you haven’t installed any games, the catalog opens first. Select a thumbnail to download the game. It appears in **My games** after the file is verified. Choose **Play** to play right in the bar, even offline.
+
+<p align="center">
+  <img src="assets/demo/games-catalog.png" width="285" alt="Catalog with ten games available to download">
+  <img src="assets/demo/games-sudoku.png" width="285" alt="Sudoku puzzle and number pad in Lite">
+</p>
+
+To add another game, choose **Catalog**. It only lists games you haven’t installed. **Refresh** checks [IslandBar Games](https://github.com/LKDM7/IslandBar-Games) for new games and optional updates.
+
+Use the arrow keys or swipe to move. In timed games, **Space** starts or pauses the action. Switching tabs or collapsing IslandBar pauses the game. **G** or **Esc** returns to **My games**. To uninstall, choose **Remove** and confirm. To hide the tab, turn off **Games** under **Settings → Modules**.
+
+- **Snake, Blocks and Maze** use the same controls as Full. In Blocks, **C** swaps the held piece and **Enter** drops the active piece.
+- In **Mines**, left-click to open a cell or right-click to flag it. In **Merge**, use **Backspace** to undo a move.
+- Play **Glimmer and Crossing** with the mouse or the arrow keys and **Space**. **Ctrl + Z** undoes a move and **R** restarts the level.
+- In **Sudoku**, press **P** to choose from 15 puzzles, select a cell and type a digit. **Delete** clears the cell, **Ctrl + Z** undoes a move and **H** reveals a hint.
+- **Blackjack and Roulette** each start with 100 play chips. There are no purchases or real-money payouts. In Blackjack, **Space** deals or hits, **Enter** stands and **D** doubles. In Roulette, choose a color, parity or number, select a stake and press **Spin**.
 
 ## Gather files on the Shelf
 
@@ -215,7 +234,8 @@ Discord restricts this API to the testers of an unapproved application. It stays
 
 - Notes are stored in plain text in `%APPDATA%\IslandBar\notes.txt` and pinned paths in `shelf.txt` until you edit or remove them. Hiding a tab keeps its data. Screenshot thumbnails stay in memory during the session. IslandBar does not send notes or screenshots to GitHub or Discord.
 
-- Only two services are contacted: `discord.com`, to get and renew the connection token, and GitHub, to look for updates every 6 hours and download them. No notification and no app name is sent to them.
+- Lite contacts `discord.com` for Discord sign-in and GitHub for updates and games. It does not send notifications or app names to either service.
+- Lite requests the catalog from GitHub the first time you open **Games** in each session and when you refresh it. Lite fetches missing thumbnails from GitHub. Selecting a thumbnail or **Update** retrieves only the selected game. The catalog, thumbnails and games stay in `%LOCALAPPDATA%\IslandBar\LiteGames` until replaced or removed. Levels, Sudoku progress, high scores and completed round counts stay in `settings.json` until overwritten or the settings are deleted, even if a game is removed. Play chips and other games in progress stay in memory until the app closes or the game is removed. Gameplay stays local.
 - An update is only installed after a click, and only if its SHA-256 hash matches the one published on GitHub.
 - IslandBar Lite never opens the microphone or the camera: it only asks Windows which apps are using them. It receives neither sound nor image, and records nothing about this use.
 - When you click the cover art, IslandBar Lite reads the browser's tab titles to find the one playing. They are neither saved nor sent anywhere.

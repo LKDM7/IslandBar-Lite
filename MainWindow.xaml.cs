@@ -194,6 +194,7 @@ public sealed partial class MainWindow : Window, IDisposable
         var scale = Scale(monitors);
         var screen = Chosen(monitors);
         panelHeight = Math.Min(Height, (screen.Bottom - screen.Top) / scale) - 16;
+        LiteGamesTab.MaxHeight = Math.Clamp(panelHeight - 78, 140, 540);
         SettingsScroll.MaxHeight=Math.Clamp((screen.Bottom-screen.Top)/scale-158,250,Math.Min(650,Height-64));
         FilePanel.MaxHeight = Math.Clamp((screen.Bottom - screen.Top) / scale - 106, 170, 384);
         MemoBox.Height = Math.Clamp(FilePanel.MaxHeight - 60, 110, 280);
@@ -333,6 +334,7 @@ public sealed partial class MainWindow : Window, IDisposable
         ForgetVolumes(); // un flux a pu s'ouvrir ou se fermer depuis la dernière fois
         RefreshVolume();
         RefreshOutput();
+        if (page == LiteGamesTab) ShowGameLibrary();
         if (page == ShelfTab) ShowShelf();
         if (page == MemoTab) MemoBox.Focus();
         Apply();
@@ -475,6 +477,11 @@ public sealed partial class MainWindow : Window, IDisposable
     {
         if (!expanded) return;
         if (recording) { CaptureKey(e); return; }
+        if (LiteGamesTab.IsVisible)
+        {
+            if (e.Key is Key.Enter or Key.Space && Keyboard.FocusedElement is Button button && LiteGamesTab.IsAncestorOf(button)) return;
+            if (HandleGameKey(e)) { e.Handled = true; return; }
+        }
         if (SteamRow.IsKeyboardFocused && e.Key is Key.Enter or Key.Space) return;
         if (Keyboard.FocusedElement is Slider && e.Key is Key.Left or Key.Right or Key.Up or Key.Down) return;
         if (Keyboard.FocusedElement is TextBox && e.Key is not (Key.Escape or Key.Tab)) return;
@@ -541,6 +548,7 @@ public sealed partial class MainWindow : Window, IDisposable
     protected override void OnClosed(EventArgs e)
     {
         shuttingDown=true;
+        LeaveGameLibrary();
         SystemEvents.DisplaySettingsChanged -= DisplayChanged;
         wave.Stop();
         hold.Stop();
