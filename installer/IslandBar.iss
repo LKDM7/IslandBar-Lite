@@ -54,11 +54,11 @@ Name: "{autoprograms}\IslandBar Lite"; Filename: "{app}\IslandBar.exe"
 ; Démarrage par tâche planifiée : Windows lance les entrées Run une à une, jusqu'à 30 s chacune, et l'île partait parfois des minutes après.
 ; L'ancienne entrée Run des versions d'avant est retirée, sinon l'île partirait deux fois.
 [Registry]
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueName: "IslandBar"; ValueType: none; Flags: deletevalue
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueName: "IslandBar"; ValueType: none; Flags: deletevalue; Check: ConfigureStartup
 
 [Run]
-Filename: "powershell.exe"; Parameters: "-NoProfile -NonInteractive -WindowStyle Hidden -Command ""$t = New-ScheduledTaskTrigger -AtLogOn -User ([Security.Principal.WindowsIdentity]::GetCurrent().Name); $t.Delay = 'PT10S'; Register-ScheduledTask -TaskName 'IslandBar' -Force -Action (New-ScheduledTaskAction -Execute '{code:IslandExe}') -Trigger $t -Settings (New-ScheduledTaskSettingsSet -ExecutionTimeLimit 0 -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries) | Out-Null"""; Flags: runhidden waituntilterminated; Tasks: autostart
-Filename: "powershell.exe"; Parameters: "-NoProfile -NonInteractive -WindowStyle Hidden -Command ""Unregister-ScheduledTask -TaskName 'IslandBar' -Confirm:$false -ErrorAction SilentlyContinue"""; Flags: runhidden waituntilterminated; Tasks: not autostart
+Filename: "powershell.exe"; Parameters: "-NoProfile -NonInteractive -WindowStyle Hidden -Command ""$t = New-ScheduledTaskTrigger -AtLogOn -User ([Security.Principal.WindowsIdentity]::GetCurrent().Name); $t.Delay = 'PT10S'; Register-ScheduledTask -TaskName 'IslandBar' -Force -Action (New-ScheduledTaskAction -Execute '{code:IslandExe}') -Trigger $t -Settings (New-ScheduledTaskSettingsSet -ExecutionTimeLimit 0 -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries) | Out-Null"""; Flags: runhidden waituntilterminated; Tasks: autostart; Check: ConfigureStartup
+Filename: "powershell.exe"; Parameters: "-NoProfile -NonInteractive -WindowStyle Hidden -Command ""Unregister-ScheduledTask -TaskName 'IslandBar' -Confirm:$false -ErrorAction SilentlyContinue"""; Flags: runhidden waituntilterminated; Tasks: not autostart; Check: ConfigureStartup
 Filename: "{app}\IslandBar.exe"; Description: "{cm:LaunchNow}"; Flags: nowait postinstall skipifsilent
 ; Une mise à jour lancée par l'île est silencieuse : c'est elle qui doit relancer l'île.
 Filename: "{app}\IslandBar.exe"; Flags: nowait; Check: WizardSilent
@@ -75,6 +75,34 @@ Type: files; Name: "{userappdata}\IslandBar\discord.token"
 Type: files; Name: "{app}\*.log"
 
 [Code]
+var
+  KeepStartup: Boolean;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  I: Integer;
+  Arg: String;
+begin
+  if CurStep <> ssInstall then Exit;
+  // Avant la copie : une mise à jour lancée par Lite conserve le choix réel de
+  // l'utilisateur, même s'il a désactivé le démarrage dans Windows entre-temps.
+  KeepStartup := WizardSilent and FileExists(ExpandConstant('{app}\IslandBar.exe'));
+  if not KeepStartup then Exit;
+  for I := 1 to ParamCount do
+  begin
+    Arg := Uppercase(ParamStr(I));
+    if (Pos('/TASKS=', Arg) = 1) or (Pos('/MERGETASKS=', Arg) = 1) or
+       (Pos('/LOADINF=', Arg) = 1) then
+      KeepStartup := False;
+  end;
+  if KeepStartup then Log('IslandBar Lite: preserving Windows startup settings.');
+end;
+
+function ConfigureStartup: Boolean;
+begin
+  Result := not KeepStartup;
+end;
+
 // Chemin de l'exe entre apostrophes PowerShell : une apostrophe dans le chemin s'y écrit doublée.
 function IslandExe(Param: String): String;
 begin
