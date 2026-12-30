@@ -144,6 +144,8 @@ Pour désinstaller IslandBar Lite, passe par **Paramètres Windows → Applicati
 
 `Ctrl + Alt + ²` ouvre ou ferme le panneau. La touche est celle à gauche de `1`, quelle que soit la disposition du clavier.
 
+À l’ouverture avec ce raccourci, le pointeur se place au centre du panneau, sauf si tu bouges la souris pendant l’ouverture ou maintiens un bouton enfoncé.
+
 | Touche | Action |
 |---|---|
 | `Tab` / `Maj + Tab` | Onglet suivant / précédent |

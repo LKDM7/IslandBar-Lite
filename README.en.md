@@ -144,6 +144,8 @@ To uninstall IslandBar Lite, go to **Windows Settings → Apps**. Uninstalling a
 
 `Ctrl + Alt + ²` opens or closes the panel. The key is the one to the left of `1`, whatever your keyboard layout (`` ` `` on a US keyboard).
 
+Opening the panel with this shortcut centers the pointer on it, unless you move the mouse while the panel opens or hold down a mouse button.
+
 | Key | Action |
 |---|---|
 | `Tab` / `Shift + Tab` | Next / previous tab |

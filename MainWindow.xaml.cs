@@ -58,6 +58,8 @@ public record Choice(string Name, bool On, Action Pick, string Hint = null)
 public sealed partial class MainWindow : Window, IDisposable
 {
     [DllImport("user32")] static extern bool RegisterHotKey(nint hwnd, int id, uint mods, uint vk);
+    [DllImport("user32")] static extern bool GetCursorPos(out System.Drawing.Point position);
+    [DllImport("user32")] static extern bool SetCursorPos(int x, int y);
     [DllImport("user32")] static extern uint MapVirtualKeyW(uint code, uint type);
     [DllImport("user32")] static extern nint GetForegroundWindow();
     [DllImport("user32")] static extern uint GetWindowThreadProcessId(nint hwnd, out uint pid);
@@ -303,7 +305,13 @@ public sealed partial class MainWindow : Window, IDisposable
             return -1;
         }
         if (msg != WM_HOTKEY) return 0;
-        if (expanded) Collapse(restoreFocus: true); else Expand();
+        if (expanded) Collapse(restoreFocus: true);
+        else
+        {
+            if (PointerFree() && GetCursorPos(out var start)) pointerOnOpen = start;
+            Expand();
+            if (!springing) Dispatcher.BeginInvoke(MovePointerToPanel, DispatcherPriority.Loaded);
+        }
         handled = true;
         return 0;
     }
@@ -316,6 +324,24 @@ public sealed partial class MainWindow : Window, IDisposable
     }
 
     // --- Ouverture / fermeture ---
+
+    System.Drawing.Point? pointerOnOpen;
+
+    static bool PointerFree() => Mouse.Captured == null && Mouse.LeftButton == MouseButtonState.Released &&
+        Mouse.RightButton == MouseButtonState.Released && Mouse.MiddleButton == MouseButtonState.Released;
+
+    void MovePointerToPanel()
+    {
+        if (springing || pointerOnOpen is not { } start) return;
+        pointerOnOpen = null;
+        // Ne pas reprendre la souris si l'utilisateur l'a déjà déplacée pendant l'ouverture.
+        if (!expanded || !IsVisible || shuttingDown || !PointerFree() ||
+            !GetCursorPos(out var current)) return;
+        const int tolerance = 5; // Petits mouvements involontaires, en pixels.
+        if (Math.Abs(current.X - start.X) > tolerance || Math.Abs(current.Y - start.Y) > tolerance) return;
+        var center = Pill.PointToScreen(new Point(Pill.ActualWidth / 2, Pill.ActualHeight / 2));
+        SetCursorPos((int)Math.Round(center.X), (int)Math.Round(center.Y));
+    }
 
     internal void OpenPreview()
     {
@@ -346,6 +372,7 @@ public sealed partial class MainWindow : Window, IDisposable
     {
         if (!expanded) return;
         expanded = false;
+        pointerOnOpen = null;
         CancelSeek();
         StopProgress();
         StopCaptureFocus();

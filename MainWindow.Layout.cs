@@ -253,7 +253,11 @@ public partial class MainWindow
         if (settled) EndCoverFlight();
         else PositionCover(dt);
         PlacePill();
-        if (settled) Dispatcher.BeginInvoke(Glass, DispatcherPriority.Loaded);
+        if (settled)
+        {
+            Dispatcher.BeginInvoke(Glass, DispatcherPriority.Loaded);
+            if (pointerOnOpen != null) Dispatcher.BeginInvoke(MovePointerToPanel, DispatcherPriority.Loaded);
+        }
     }
 
     // Une seule horloge pour les quatre barres : elles changent ensemble, donc un seul dessin par tick.
