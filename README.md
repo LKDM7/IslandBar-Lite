@@ -30,7 +30,7 @@ Appuie sur **Ctrl + Alt** et la touche à gauche du **1** pour ouvrir ou fermer 
 
 Dans **Réglages → Modules**, masque les onglets que tu n’utilises pas. Si tu désactives Étagère, Bloc-notes et Jeux, la barre retrouve sa disposition sans onglets.
 
-Pour garder la barre des tâches de Windows visible, fais un clic droit sur IslandBar, puis désactive **Système → Masquer automatiquement la barre des tâches**. Windows conserve ce choix après la fermeture de Lite. [Nouveautés de la version 1.12.0](releases/v1.12.0.md).
+Pour garder la barre des tâches de Windows visible, fais un clic droit sur IslandBar, puis désactive **Système → Masquer automatiquement la barre des tâches**. Windows conserve ce choix après la fermeture de Lite. [Nouveautés de la version 1.13.0](releases/v1.13.0.md).
 
 ## Choisir ses mini-jeux
 

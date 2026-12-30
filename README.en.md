@@ -30,7 +30,7 @@ Press **Ctrl + Alt** plus the key to the left of **1** to open or close the pane
 
 Hide tabs under **Settings → Modules**. Turn off Shelf, Notepad and Games to return to the compact layout with the player, mixer and notifications.
 
-To keep the Windows taskbar visible, right-click IslandBar and turn off **System → Automatically hide the taskbar**. Windows keeps this setting after you quit Lite. [Release notes for 1.12.0 in French](releases/v1.12.0.md).
+To keep the Windows taskbar visible, right-click IslandBar and turn off **System → Automatically hide the taskbar**. Windows keeps this setting after you quit Lite. [Release notes for 1.13.0 in French](releases/v1.13.0.md).
 
 ## Choose your mini-games
 
