@@ -17,6 +17,8 @@ public static class Strings
     public static string ResumeMusic => T("Reprendre la lecture", "Resume playback");
     public static string Next => T("Suivant", "Next");
     public static string Settings => T("Réglages", "Settings");
+    public static string HiddenPreview => T("Nouvelle notification", "New notification");
+    public static string ClearHint => T("Effacer aussi du centre de notifications Windows", "Also clear from Windows Notification Center");
     public static string Clear => T("Effacer", "Clear");
     public static string Notifications => "Notifications";
     public static string NothingPlaying => T("Rien en lecture", "Nothing playing");

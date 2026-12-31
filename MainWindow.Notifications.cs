@@ -147,7 +147,7 @@ public partial class MainWindow
         return true;
     }
 
-    void Show(Note note, bool localUpdate = false)
+    void Show(Note note, bool localUpdate = false, bool silent = false)
     {
         var same = notes.FirstOrDefault(note.SameChat);
         if (same != null)
@@ -159,7 +159,7 @@ public partial class MainWindow
         notes.Insert(0, note);
         while (notes.Count > MaxNotes) notes.RemoveAt(notes.Count - 1);
         // La première lecture ignore les anciennes alertes Windows, pas une nouvelle version.
-        if ((firstNotificationPoll && !localUpdate) || expanded || Quiet) return;
+        if (silent || (firstNotificationPoll && !localUpdate) || expanded || Quiet) return;
         toast = note;
         toastUntil = DateTime.Now.AddSeconds(ToastSeconds);
     }

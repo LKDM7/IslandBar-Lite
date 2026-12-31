@@ -30,7 +30,9 @@ Press **Ctrl + Alt** plus the key to the left of **1** to open or close the pane
 
 Hide tabs under **Settings → Modules**. Turn off Shelf, Notepad and Games to return to the compact layout with the player, mixer and notifications.
 
-To keep the Windows taskbar visible, right-click IslandBar and turn off **System → Automatically hide the taskbar**. Windows keeps this setting after you quit Lite. [Release notes for 1.13.0 in French](releases/v1.13.0.md).
+To keep the Windows taskbar visible, right-click IslandBar and turn off **System → Automatically hide the taskbar**. Windows keeps this setting after you quit Lite. [Release notes for 1.13.1 in French](releases/v1.13.1.md).
+
+**Bulk removal** · Click twice within four seconds to clear notifications or remove all Shelf entries. Confirm again if the list changes. Removing Shelf entries leaves the files on disk.
 
 ## Choose your mini-games
 
@@ -136,7 +138,8 @@ Island transitions follow elapsed time between frames and respect both the Windo
 - **Do not disturb**. Choose **Off**, **In full screen** or **Always** in settings. Notifications received while muted remain available in the panel.
 - **Screen choice:** with several screens, the settings let you pick the one that shows the bar.
 - **Movable bar:** hold the click on the bar, or on the panel background, then drag it. Its position is kept, and in the lower half of the screen the panel opens upward. Dropped against the left or right edge, it stands upright (or stays horizontal with the "Horizontal bar on the sides" setting), and the bubble and the panel open inward, at the height where you dropped it. To put it back at the top center, drop it near that spot or pick its screen in the settings.
-- **Updates** · At startup and every six hours, Lite checks GitHub for new releases. Click the notification to install the update and restart Lite. To check manually, use **Settings → Check for updates**.
+- **Updates** · At startup and every six hours, Lite checks GitHub for new releases. Click the notification to install the update and restart Lite. To check manually, use **Settings → Check for updates**. Use Settings to track or cancel the download. Choose **Retry** if it fails. Lite checks the installed version on the next launch. Until then, “%APPDATA%\IslandBar\lite-update.pending” stores just the expected version.
+- **Settings → Hide notification previews** hides the message and avatar for Windows notifications, scripts, Shelf alerts and Steam completion alerts in Lite’s bubbles and notification list. The app name stays visible. Windows banners and other tabs are unaffected.
 - **Out of the way:** with nothing to show, the bar is invisible and clicks go through it. It never takes the focus unless you open it.
 - **Languages** · IslandBar Lite checks the Windows display language at startup. All variants of French use the French interface. Other languages use English. Restart IslandBar Lite after a Windows display language change takes effect.
 
@@ -159,7 +162,7 @@ Opening the panel with this shortcut centers the pointer on it, unless you move 
 | `S` | Open the list of audio outputs |
 | `P` | Choose the media player from Home |
 | `Enter` | Open the latest notification from Home |
-| `Delete` | Clear notifications from Home |
+| `Delete` | Press twice within four seconds on Home to clear notifications, including in Windows |
 | `Esc` | Close the panel |
 
 To dismiss one notification, hold the left mouse button on its row or banner, drag left or right and release when **Clear** appears. Drag back to the center to cancel. This also clears the notification from Windows Notification Center.
@@ -260,7 +263,7 @@ Discord restricts this API to the testers of an unapproved application. It stays
 - If IslandBar Lite crashes or is force-stopped, Windows banners stay off until the next launch followed by a "Quit".
 - Outside Discord, clicking a notification opens the app, not the exact message.
 - Replaying the click relies on an internal Discord mechanism that a Discord update could change. The click would then simply open Discord.
-- Opening a Microsoft Store app yourself doesn't always clear its notifications from the bar: `Delete` removes them.
+- Opening a Microsoft Store app yourself doesn't always clear its notifications from the bar. Press `Delete` twice to clear all notifications.
 - Changing the audio output relies on an undocumented Windows interface that a Windows update could break.
 - Windows doesn't give the track's address: in an app such as Spotify, clicking the cover art brings it to the front without opening the track's page. If the tab title doesn't contain the track title, only the browser comes to the front.
 - Software that listens to the microphone in the background, such as a clip recorder, keeps the dot on and therefore the bar visible.

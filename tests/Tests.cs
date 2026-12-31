@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net.Http;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Media;
@@ -82,7 +83,7 @@ static class Tests
             && Updater.Parse(Asset("v1.2.0", GoodUrl, "sha256:ab"), new(1,1,0)) == null
             && Updater.Parse(Asset("v1.2.0", GoodUrl, "sha256:" + new string('z',64)), new(1,1,0)) == null
             && Updater.Parse("{}", new(1,1,0)) == null
-            && DownloadLimits() && DisplayLanguage()
+            && DownloadLimits() && PendingUpdate() && InstallResponse() && DisplayLanguage()
             && PreserveOtherEdition()
             && MainWindow.ThemeColor("bad") == MainWindow.ThemeColor(null)
             && Settings.Parse("""{"Motion":9,"Radius":-1,"Opacity":0,"Keys":null,"Mods":0,"Shortcut":333}""")
@@ -399,6 +400,11 @@ static class Tests
         var a = At(60);
         if (MainWindow.Attraction(0) != 0 || MainWindow.Attraction(60) != 0 ||
             MainWindow.Attraction(20) is <= 0 or >= 20 || MainWindow.Attraction(-20) != -MainWindow.Attraction(20)) return false;
+        double up = MainWindow.SmoothBar(.35, 1, .06);
+        double down = MainWindow.SmoothBar(1, .35, .06);
+        if (up <= .35 || up >= 1 || down <= .35 || down >= 1 || up - .35 <= 1 - down ||
+            MainWindow.SmoothBar(.5, 1, 0) != .5 || MainWindow.SmoothBar(.5, 1, .3) != 1 ||
+            Math.Abs(MainWindow.SmoothBar(MainWindow.SmoothBar(.35, 1, .03), 1, .03) - up) > 1e-10) return false;
         if (Math.Abs(MainWindow.BarScale(.3 - .01, 0) - MainWindow.BarScale(.3 + .01, 0)) > 1e-9 ||
             MainWindow.BarScale(.29, 0) < .99) return false;
         if (a is < 395 or > 420 || Math.Abs(a - At(144)) > 1e-8) return false;
@@ -496,11 +502,85 @@ static class Tests
     }
 
     const string Hash = "BA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD";
+    sealed class Counter : IProgress<Updater.Transfer>
+    {
+        public Updater.Transfer Last;
+        public void Report(Updater.Transfer value) => Last = value;
+    }
+
+    sealed class CancelTransfer(CancellationTokenSource stop) : IProgress<Updater.Transfer>
+    {
+        public void Report(Updater.Transfer value) => stop.Cancel();
+    }
+
+    static bool InstallResponse()
+    {
+        var pending = System.IO.Path.GetTempFileName();
+        System.IO.File.Delete(pending);
+        string staged = null;
+        var release = new Release("v1.2.0", GoodUrl, Hash);
+        void Simulate(Release offer, Action<string> launch, CancellationTokenSource stop = null)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, GoodUrl);
+            using var response = new HttpResponseMessage
+            {
+                RequestMessage = request,
+                Content = new ByteArrayContent("abc"u8.ToArray())
+            };
+            Updater.InstallResponse(response, offer, stop?.Token ?? default, stop == null ? null : new CancelTransfer(stop),
+                pending, launch).GetAwaiter().GetResult();
+        }
+        try
+        {
+            using var stop = new CancellationTokenSource();
+            try { Simulate(release, path => staged = path, stop); return false; }
+            catch (OperationCanceledException) { }
+            try { Simulate(release with { Sha256 = new string('0',64) }, path => staged = path); return false; }
+            catch (System.IO.InvalidDataException) { }
+            if (staged != null || System.IO.File.Exists(pending)) return false;
+            try { Simulate(release, path => { staged = path; throw new System.IO.IOException("Setup"); }); return false; }
+            catch (System.IO.IOException) { }
+            if (staged == null || System.IO.File.Exists(staged) || System.IO.File.Exists(pending)) return false;
+            Simulate(release, path => staged = path);
+            return System.IO.File.ReadAllText(staged) == "abc" && Updater.TakePending(pending) == release.Tag;
+        }
+        finally
+        {
+            System.IO.File.Delete(pending);
+            if (staged != null && System.IO.File.Exists(staged))
+            {
+                System.IO.File.Delete(staged);
+                System.IO.Directory.Delete(System.IO.Path.GetDirectoryName(staged));
+            }
+        }
+    }
+
+    static bool PendingUpdate()
+    {
+        var path = System.IO.Path.GetTempFileName();
+        try
+        {
+            Memo.Save(path, "v1.13.1");
+            if (Updater.TakePending(path) != "v1.13.1" || Updater.TakePending(path) != null) return false;
+            Memo.Save(path, "invalid");
+            return Updater.TakePending(path) == null && !System.IO.File.Exists(path);
+        }
+        finally { System.IO.File.Delete(path); }
+    }
+
     static bool DownloadLimits()
     {
         using var src = new System.IO.MemoryStream("abc"u8.ToArray());
         using var dst = new System.IO.MemoryStream();
-        Updater.CopyBounded(src, dst, 3, default).GetAwaiter().GetResult();
+        var progress = new Counter();
+        Updater.CopyBounded(src, dst, 3, default, 3, progress).GetAwaiter().GetResult();
+        if (progress.Last != new Updater.Transfer(3, 3)) return false;
+        src.Position = 0;
+        try { Updater.CopyBounded(src, System.IO.Stream.Null, 4, default, 4).GetAwaiter().GetResult(); return false; }
+        catch (System.IO.InvalidDataException) { }
+        src.Position = 0;
+        try { Updater.CopyBounded(src, System.IO.Stream.Null, 3, new CancellationToken(true)).GetAwaiter().GetResult(); return false; }
+        catch (OperationCanceledException) { if (src.Position != 0) return false; }
         dst.Position = 0;
         if (!Updater.Verified(dst, Hash.ToLowerInvariant(), default).GetAwaiter().GetResult()) return false;
         dst.Position = 1;

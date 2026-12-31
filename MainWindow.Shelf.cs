@@ -120,7 +120,7 @@ public partial class MainWindow
         try { icon = await Task.Run(() => ShelfIcon(paths[0])); }
         catch (Exception ex) { Log(ex); }
         if (shuttingDown || !Enabled(nameof(ShelfTab)) || expanded || !shelf.Contains(paths[0])) return;
-        toast = new Note(Strings.Shelved(Math.Min(paths.Length, MaxShelf)), ShelfName(paths[0]), DateTime.Now) { Avatar = icon, Open = OpenShelf };
+        toast = new Note(Strings.Shelved(Math.Min(paths.Length, MaxShelf)), ShelfName(paths[0]), DateTime.Now) { Private = true, Avatar = icon, Open = OpenShelf };
         toastUntil = DateTime.Now.AddSeconds(ToastSeconds);
         Apply();
     }
@@ -205,6 +205,7 @@ public partial class MainWindow
 
     void ShelfClear(object sender, RoutedEventArgs e)
     {
+        if (!ConfirmBulkClear(ClearShelfButton, shelf.ToArray())) return;
         shelf.Clear();
         SaveShelf();
         RefreshShelf();

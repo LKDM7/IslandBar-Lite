@@ -37,6 +37,7 @@ public class Settings
     public bool LiteMemo { get; set; } = true;
     public bool LiteSteam { get; set; } = true;
     public bool LiteGames { get; set; } = true;
+    public bool LiteHideAlerts { get; set; }
     public Dictionary<string, int> LiteLevels { get; set; } = [];
     public Dictionary<string, string> LiteGrids { get; set; } = [];
     public Dictionary<string, int> LiteScores { get; set; } = [];

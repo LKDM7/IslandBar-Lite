@@ -66,6 +66,61 @@ public partial class MainWindow
             SetAccent(NoArt);
             TimeRow.Visibility = Visibility.Collapsed;
             expanded = true;
+            if (Environment.GetCommandLineArgs().Contains("--patch-test"))
+            {
+                settings.Quiet = settings.QuietFullscreen = false;
+                settings.Motion = 0;
+                Unfold(null);
+                notes.Clear();
+                var fake = new Note("Secret title", "Secret body", DateTime.Now) { AppId = "audit.fake", AppName = "Audit" };
+                settings.LiteHideAlerts = true;
+                FillSettings();
+                Show(fake);
+                Apply();
+                await Snapshot("patch-mask", 350);
+                IEnumerable<string> VisibleText(DependencyObject root)
+                {
+                    if (root is TextBlock { IsVisible: true } block) yield return block.Text;
+                    for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+                        foreach (var t in VisibleText(VisualTreeHelper.GetChild(root, i))) yield return t;
+                }
+                var text = VisibleText(NoteList).ToArray();
+                if (!text.Contains(Strings.HiddenPreview) || text.Any(t => t.Contains("Secret")))
+                    throw new Exception("Preview visible or absent");
+                ClearNotes(null, null);
+                if (notes.Count != 1) throw new Exception("First press");
+                Show(new Note("IslandBar", "Test", DateTime.Now));
+                Apply();
+                ClearNotes(null, null);
+                if (notes.Count != 2) throw new Exception("List changed");
+                await Snapshot("patch-confirm", 350);
+                ClearNotes(null, null);
+                if (notes.Count != 0 || ClearButton.Visibility != Visibility.Collapsed) throw new Exception("Clear");
+                Unfold(SettingsMenu);
+                await Snapshot("patch-settings", 350);
+                Write("Patch OK");
+                return;
+            }
+            if (Environment.GetCommandLineArgs().Contains("--equalizer-test"))
+            {
+                settings.Motion = 1;
+                settings.Tiny = false;
+                expanded = false;
+                playing = true;
+                MiniTitle.Text = "Audit";
+                LayoutPill(false);
+                await Task.Delay(500);
+                if (!wave.IsEnabled && Fullscreen && Bars.IsVisible && Pace > 0)
+                {
+                    Write("Fullscreen detected, forcing the timer for this benchmark");
+                    wave.Start();
+                }
+                await Task.Delay(500);
+                if (!wave.IsEnabled || lastBarTick == 0) throw new Exception("Equalizer inactive");
+                await Measure("equalizer", 8);
+                wave.Stop();
+                return;
+            }
             if (Environment.GetCommandLineArgs().Contains("--packs-test"))
             {
                 string source=Path.Combine(Environment.GetEnvironmentVariable("ISLANDBAR_GAMES_DIR")??"test-games","packs");
@@ -89,6 +144,15 @@ public partial class MainWindow
                 await RefreshPacks();
                 if (installedPacks.Count!=packOffers.Length) throw new InvalidOperationException("Offline packs");
                 await Snapshot("packs-installed",320);
+                var savedOffers = packOffers;
+                packOffers = packOffers.Select(o => o with { Version = o.Version + 1 }).ToArray();
+                ListPacks();
+                await Snapshot("packs-update", 320);
+                var rows = (StackPanel)PackPanel.Children.OfType<ScrollViewer>().Single().Content;
+                if (rows.Children.OfType<DockPanel>().Any(row => row.Children.OfType<Button>().Count() != 3))
+                    throw new Exception("Update, remove and play");
+                packOffers = savedOffers;
+                ListPacks();
                 foreach (var (offer,pack) in installedPacks.Values)
                 {
                     // En test seulement, le document simule les commandes dans son propre cadre.
@@ -212,6 +276,13 @@ public partial class MainWindow
                 if (toast?.Update != simulated || notes.Count(n => n.Update == simulated) != 1)
                     throw new InvalidOperationException("Alerte au lancement");
                 await Snapshot("lite-update");
+                Offer(null);
+                if (found != null || notes.Count != 0 || toast?.Update != null) throw new Exception("Withdrawn release");
+                notes.Clear();
+                ReportUpdate("v999.0.0");
+                if (notes.Count != 1 || !notes[0].Title.Contains("v999.0.0")) throw new Exception("Retry");
+                ReportUpdate("v1.0.0");
+                if (notes.Count != 2 || !notes[0].Title.Contains(AppVersion)) throw new Exception("Success");
                 Write("Update OK");
                 return;
             }
@@ -527,6 +598,8 @@ public partial class MainWindow
                 await Task.Delay(350);
                 if (!ShelfTab.IsVisible || ShelfList.Items.Count != 2 || !File.Exists(file) || !Directory.Exists(docs))
                     throw new InvalidOperationException("Fichiers manquants");
+                ShelfClear(null, null);
+                if (shelf.Count != 2) throw new InvalidOperationException("Confirmation étagère");
                 ShelfClear(null, null);
                 await Snapshot("lite-empty");
                 if (!File.Exists(file) || !Directory.Exists(docs) || ShelfList.Items.Count != 0)

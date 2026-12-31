@@ -407,20 +407,32 @@
                 </Grid.ColumnDefinitions>
                 <Grid Width="36" Height="36">
                     <Ellipse Fill="{StaticResource Blurple}"/>
-                    <TextBlock Text="{Binding Initial}" FontWeight="SemiBold" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                    <Ellipse>
+                    <TextBlock x:Name="Initial" Text="{Binding Initial}" FontWeight="SemiBold" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    <Ellipse x:Name="Face">
                         <Ellipse.Fill>
                             <ImageBrush ImageSource="{Binding Avatar}" Stretch="UniformToFill"/>
                         </Ellipse.Fill>
                     </Ellipse>
                 </Grid>
                 <StackPanel Grid.Column="1" Margin="11,0,8,0" VerticalAlignment="Center">
-                    <TextBlock Text="{Binding Label}" FontWeight="SemiBold" FontSize="13.5" TextTrimming="CharacterEllipsis"/>
-                    <TextBlock Text="{Binding Body}" Foreground="{StaticResource Dim}" FontSize="12.5" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock x:Name="Title" Text="{Binding Label}" FontWeight="SemiBold" FontSize="13.5" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock x:Name="Body" Text="{Binding Body}" Foreground="{StaticResource Dim}" FontSize="12.5" TextTrimming="CharacterEllipsis"/>
                 </StackPanel>
                 <TextBlock Grid.Column="2" Text="{Binding Stamp}" MaxWidth="120" TextTrimming="CharacterEllipsis" Foreground="{StaticResource Faint}" FontSize="11.5" VerticalAlignment="Top" Margin="0,3,0,0"/>
             </Grid>
             </Grid>
+            <DataTemplate.Triggers>
+                <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding External}" Value="True"/>
+                        <Condition Binding="{Binding Tag, RelativeSource={RelativeSource AncestorType=Window}}" Value="Masked"/>
+                    </MultiDataTrigger.Conditions>
+                    <Setter TargetName="Title" Property="Text" Value="{Binding AppName}"/>
+                    <Setter TargetName="Body" Property="Text" Value="{x:Static local:Strings.HiddenPreview}"/>
+                    <Setter TargetName="Face" Property="Visibility" Value="Collapsed"/>
+                    <Setter TargetName="Initial" Property="Text" Value="{Binding AppInitial}"/>
+                </MultiDataTrigger>
+            </DataTemplate.Triggers>
         </DataTemplate>
     </Window.Resources>
 
@@ -721,6 +733,8 @@
                                 <ItemsControl x:Name="QuietList" ItemTemplate="{StaticResource ChoiceRow}" Focusable="False"/>
                             </Border>
                             <Rectangle Style="{StaticResource Rule}"/>
+                            <ContentControl x:Name="HideAlertsRow" ContentTemplate="{StaticResource SwitchRow}" Focusable="False"/>
+                            <Rectangle Style="{StaticResource Rule}"/>
                             <ToggleButton x:Name="AppsHeader" Style="{StaticResource Section}" Click="SectionClick"/>
                             <Border Style="{StaticResource Inset}" Visibility="Collapsed" ClipToBounds="True">
                                 <ScrollViewer MaxHeight="140" VerticalScrollBarVisibility="Hidden" Focusable="False">
@@ -748,7 +762,7 @@
                             <!-- Cherche une version plus récente sans attendre le relevé des 6 heures, voir UpdateClick -->
                             <Button x:Name="UpdateButton" Style="{StaticResource Setting}" Click="UpdateClick" AutomationProperties.Name="{Binding Text, ElementName=UpdateLabel}">
                                 <DockPanel>
-                                    <TextBlock x:Name="VersionText" DockPanel.Dock="Right" Foreground="{StaticResource Dim}" Margin="14,0,0,0"/>
+                                    <TextBlock x:Name="VersionText" AutomationProperties.LiveSetting="Polite" DockPanel.Dock="Right" Foreground="{StaticResource Dim}" Margin="14,0,0,0"/>
                                     <TextBlock x:Name="UpdateLabel" Text="{x:Static local:Strings.CheckUpdates}" TextTrimming="CharacterEllipsis"/>
                                 </DockPanel>
                             </Button>
@@ -816,7 +830,7 @@
                                             PreviewMouseLeftButtonDown="ShelfPress" MouseMove="ShelfDrag">
                                         <TextBlock Text="{x:Static local:Strings.DragAll}" Foreground="{StaticResource Dim}"/>
                                     </Border>
-                                    <Button Style="{StaticResource Flat}" Click="ShelfClear" Padding="10,3"
+                                    <Button x:Name="ClearShelfButton" Focusable="True" Style="{StaticResource Flat}" Click="ShelfClear" Padding="10,3"
                                             Foreground="{StaticResource Dim}" Content="{x:Static local:Strings.RemoveAll}"/>
                                 </StackPanel>
                                 <TextBlock Style="{StaticResource Group}" Text="{x:Static local:Strings.ShelfGroup}" Margin="0" VerticalAlignment="Center"/>
@@ -916,7 +930,7 @@
                         </DockPanel>
                     </Button>
                     <DockPanel x:Name="LiteNotesHeader" Margin="18,9,12,3">
-                        <Button x:Name="ClearButton" DockPanel.Dock="Right" Style="{StaticResource Flat}" Click="ClearNotes" Padding="10,3" Foreground="{StaticResource Dim}" Content="{x:Static local:Strings.Clear}"/>
+                        <Button x:Name="ClearButton" DockPanel.Dock="Right" Style="{StaticResource Flat}" Focusable="True" ToolTip="{x:Static local:Strings.ClearHint}" Click="ClearNotes" Padding="10,3" Foreground="{StaticResource Dim}" Content="{x:Static local:Strings.Clear}"/>
                         <TextBlock x:Name="NotesHeader" Text="{x:Static local:Strings.Notifications}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Tint}" HorizontalAlignment="Left" VerticalAlignment="Center"/>
                     </DockPanel>
 

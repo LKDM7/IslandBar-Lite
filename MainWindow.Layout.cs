@@ -66,6 +66,7 @@ public partial class MainWindow
     {
         if (shuttingDown) return;
         if (titleResize) MiniTitle.Width = double.NaN; // mesurer le prochain titre à sa largeur naturelle
+        ClearButton.Visibility = VisibleIf(notes.Count > 0);
         NoAlerts.Visibility = VisibleIf(notes.Count == 0 && string.IsNullOrEmpty(Empty.Text));
         var quiet = Quiet;
         var badge = notes.Count > 0 && !quiet;
@@ -263,13 +264,14 @@ public partial class MainWindow
     // Une seule horloge pour les quatre barres : elles changent ensemble, donc un seul dessin par tick.
     void Wave()
     {
-        var seconds = Environment.TickCount64 / 1000.0;
-        for (var i = 0; i < barScales.Length; i++) EqualizerBar(i, BarScale(seconds, i));
+        EqualizerBars(Environment.TickCount64, 1);
     }
 
-    public static double BarScale(double seconds, int bar)
+    // level 0 : barres à plat, dans les silences ; level 1 : toute la hauteur, chaque barre à son rythme.
+    public static double BarScale(double seconds, int bar, double level = 1)
     {
         var phase = (1 - Math.Cos(Math.PI * seconds / (.3 + .09 * bar))) / 2;
-        return .35 + .65 * phase;
+        return .35 + .65 * level * phase;
     }
+
 }

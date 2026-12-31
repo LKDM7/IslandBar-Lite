@@ -117,14 +117,28 @@ public partial class MainWindow
         MiniCover.Opacity = BigArt.Opacity = 1;
     }
 
-    // L'échantillonnage audio garde sa cadence. Le rendu interpole les niveaux entre deux relevés.
-    void EqualizerBar(int i, double value)
+    // Lissage sur l'horloge de l'égaliseur, sans recréer des horloges WPF
+    // pour les quatre barres à chaque mesure. Descente plus douce que la montée.
+    internal static double SmoothBar(double previous, double target, double seconds)
     {
-        var bar = barScales[i];
-        var before = bar.ScaleY;
-        if (Math.Abs(value - before) < .002) return;
-        bar.ScaleY = value;
-        bar.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(before, value,
-            TimeSpan.FromMilliseconds(value > before ? 65 : 125)) { FillBehavior = FillBehavior.Stop });
+        if (seconds <= 0) return previous;
+        if (seconds >= .25 || Math.Abs(target - previous) < .002) return target;
+        var response = target > previous ? .036 : .072;
+        return previous + (target - previous) * (1 - Math.Exp(-seconds / response));
+    }
+
+    long lastBarTick;
+
+    void EqualizerBars(long tick, double level)
+    {
+        double seconds = (tick - lastBarTick) / 1000.0;
+        lastBarTick = tick;
+        for (int i = 0; i < barScales.Length; i++)
+        {
+            var bar = barScales[i];
+            var target = BarScale(tick / 1000.0, i, level);
+            var next = SmoothBar(bar.ScaleY, target, seconds);
+            if (next != bar.ScaleY) bar.ScaleY = next;
+        }
     }
 }

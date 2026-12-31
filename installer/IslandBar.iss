@@ -71,6 +71,8 @@ Filename: "powershell.exe"; Parameters: "-NoProfile -NonInteractive -WindowStyle
 ; Le jeton Discord ne doit pas survivre à la désinstallation. Pas le dossier entier : la version complète y garde aussi ses
 ; notes, son historique et ses réglages, et une désinstallation pour réinstaller ne doit rien faire perdre.
 [UninstallDelete]
+Type: files; Name: "{userappdata}\IslandBar\lite-update.pending"
+Type: files; Name: "{userappdata}\IslandBar\lite-update.pending.tmp"
 Type: files; Name: "{userappdata}\IslandBar\discord.token"
 Type: files; Name: "{app}\*.log"
 

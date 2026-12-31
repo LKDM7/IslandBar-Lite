@@ -130,7 +130,7 @@ public partial class MainWindow
         if (sample.Active == steamTransfer && sample.Finished.Count == 0) return;
         foreach (var title in sample.Finished)
             Show(new Note(title, T("Installation terminée sur Steam", "Steam installation complete"), DateTime.Now)
-                { AppName = "Steam", Avatar = Logo, Open = OpenSteam });
+                { AppName = "Steam", Private = true, Avatar = Logo, Open = OpenSteam });
 
         steamTransfer = sample.Active;
         SteamRow.Visibility = VisibleIf(steamTransfer != null);

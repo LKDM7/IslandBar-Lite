@@ -152,13 +152,12 @@ public partial class MainWindow
                 Command(update ? T("Mettre à jour","Update") : T("Télécharger","Download"),()=>_=RefreshPacks(offer),true,packRequest==null);
             if (installed)
             {
-                if (!update)
-                    Command(removePack==id ? T("Confirmer","Confirm") : T("Retirer","Remove"),()=>
-                    {
-                        if (removePack!=id) { removePack=id; ListPacks(); return; }
-                        try { packStore.Remove(id); installedPacks.Remove(id); removePack=null; ListPacks(); }
-                        catch (Exception ex) when (PackError(ex)) { ListPacks(T("Suppression impossible.","Removal failed.")); }
-                    },false,packRequest==null);
+                Command(removePack==id ? T("Confirmer","Confirm") : T("Retirer","Remove"),()=>
+                {
+                    if (removePack!=id) { removePack=id; ListPacks(); return; }
+                    try { packStore.Remove(id); installedPacks.Remove(id); removePack=null; ListPacks(); }
+                    catch (Exception ex) when (PackError(ex)) { ListPacks(T("Suppression impossible.","Removal failed.")); }
+                },false,packRequest==null);
                 Command(T("Jouer","Play"),()=>_=LaunchPack(local.Offer,local.Pack),!update);
             }
             line.Children.Add(GameText(offer.Title,15,true));

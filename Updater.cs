@@ -75,15 +75,30 @@ static class Updater
     public static bool IsNewer(string tag, Version current) =>
         ValidTag(tag, out var latest) && latest > new Version(current.Major, current.Minor, Math.Max(0, current.Build));
 
-    internal static async Task CopyBounded(Stream source, Stream destination, long limit, CancellationToken token)
+    internal readonly record struct Transfer(long Bytes, long? Total);
+
+    internal static async Task CopyBounded(Stream source, Stream destination, long limit, CancellationToken token,
+        long? expected = null, IProgress<Transfer> progress = null)
     {
+        token.ThrowIfCancellationRequested();
+        if (expected is <= 0 || expected > limit) throw new InvalidDataException("Taille incorrecte");
+        long sent = 0, last = 0;
         var buffer = new byte[65536];
         int count;
         while ((count = await source.ReadAsync(buffer, token).ConfigureAwait(false)) != 0)
         {
-            if ((limit -= count) < 0) throw new InvalidDataException("Installateur trop volumineux");
+            sent += count;
+            if (sent > (expected ?? limit)) throw new InvalidDataException("Installateur trop volumineux");
             await destination.WriteAsync(buffer.AsMemory(0, count), token).ConfigureAwait(false);
+            if (sent - last >= 256 * 1024 && sent != expected)
+            {
+                progress?.Report(new(sent, expected));
+                last = sent;
+            }
         }
+        token.ThrowIfCancellationRequested();
+        if (sent == 0 || expected.HasValue && sent != expected) throw new InvalidDataException("Téléchargement incomplet");
+        progress?.Report(new(sent, expected));
     }
 
     internal static async Task<bool> Verified(Stream input, string sha256, CancellationToken token)
@@ -92,12 +107,39 @@ static class Updater
         return Convert.ToHexString(hash).Equals(sha256, StringComparison.OrdinalIgnoreCase);
     }
 
-    public static async Task Install(Release release)
+    static readonly string Pending = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), Trial.Profile, "lite-update.pending");
+
+    // Une seule lecture au redémarrage. Le fichier ne contient que la version attendue.
+    internal static string TakePending(string path = null)
     {
-        using var patience = new CancellationTokenSource(TimeSpan.FromMinutes(10));
+        path ??= Pending;
+        var info = new FileInfo(path);
+        if (!info.Exists) return null;
+        var tag = info.Length < 40 ? File.ReadAllText(path) : null;
+        File.Delete(path);
+        return ValidTag(tag, out _) ? tag : null;
+    }
+
+    public static async Task Install(Release release, CancellationToken stop, IProgress<Transfer> progress)
+    {
+        using var patience = CancellationTokenSource.CreateLinkedTokenSource(stop);
+        patience.CancelAfter(TimeSpan.FromMinutes(10));
         var token = patience.Token;
-        const int limit = 128 * 1024 * 1024;
         using var response = await Http.GetAsync(release.Url, HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
+        await InstallResponse(response, release, token, progress, Pending, Launch).ConfigureAwait(false);
+    }
+
+    static void Launch(string path)
+    {
+        using var setup = Process.Start(new ProcessStartInfo(path, "/SILENT /SUPPRESSMSGBOXES /NORESTART")
+            { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(path) }) ?? throw new IOException("Démarrage impossible");
+    }
+
+    internal static async Task InstallResponse(HttpResponseMessage response, Release release, CancellationToken token,
+        IProgress<Transfer> progress, string pending, Action<string> launch)
+    {
+        const int limit = 128 * 1024 * 1024;
         response.EnsureSuccessStatusCode();
         if (response.RequestMessage?.RequestUri?.Scheme != Uri.UriSchemeHttps || response.Content.Headers.ContentLength > limit)
             throw new InvalidDataException("Téléchargement refusé");
@@ -107,13 +149,23 @@ static class Updater
         {
             using var source = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false);
             using (var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, 65536, true))
-                await CopyBounded(source, file, limit, token).ConfigureAwait(false);
+                await CopyBounded(source, file, limit, token, response.Content.Headers.ContentLength, progress).ConfigureAwait(false);
             // Conserver le verrou de lecture entre le contrôle sur disque et le lancement.
             using var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 65536, true);
             if (!await Verified(input, release.Sha256, token).ConfigureAwait(false))
                 throw new InvalidDataException("Empreinte de l’installateur incorrecte");
-            using var setup = Process.Start(new ProcessStartInfo(path, "/SILENT /SUPPRESSMSGBOXES /NORESTART")
-                { UseShellExecute = false, WorkingDirectory = folder.FullName }) ?? throw new IOException("Démarrage impossible");
+            token.ThrowIfCancellationRequested();
+            Memo.Save(pending, release.Tag);
+            try
+            {
+                token.ThrowIfCancellationRequested();
+                launch(path);
+            }
+            catch
+            {
+                File.Delete(pending);
+                throw;
+            }
         }
         catch
         {

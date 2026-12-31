@@ -25,6 +25,7 @@ namespace IslandBar;
 public record Note(string Title, string Body, DateTime When)
 {
     public string Initial => StringInfo.GetNextTextElement(Title).ToUpperInvariant();
+    public string AppInitial => StringInfo.GetNextTextElement(AppName ?? "").ToUpperInvariant();
     public ImageSource Avatar { get; init; }
     public string Tag { get; init; } // étiquette Windows : Discord retrouve sa notification avec, voir ToastClick
     public string AppId { get; init; } = ""; // vide : message de l'île elle-même
@@ -33,6 +34,8 @@ public record Note(string Title, string Body, DateTime When)
     public Action Open { get; init; } // action associée à une bulle locale
     public uint[] Ids { get; init; } = []; // notifications Windows regroupées sur cette ligne, voir Dismiss
     public Release Update { get; init; }
+    public bool External => AppId != "" || Private;
+    public bool Private { get; init; }
     public string Stamp => $"{AppName} · {When:HH:mm}";
     public string Label => Count > 1 ? $"{Title} ({Count})" : Title;
 
@@ -264,6 +267,7 @@ public sealed partial class MainWindow : Window, IDisposable
     async void OnLoaded(object sender, RoutedEventArgs e)
     {
         VersionText.Text = AppVersion;
+        Tag = settings.LiteHideAlerts ? "Masked" : null;
         if (Trial.Test) { await Bench(); return; }
         if (Trial.Preview)
         {
@@ -281,11 +285,16 @@ public sealed partial class MainWindow : Window, IDisposable
         // shortcut: polling 1 s au lieu des events, une seule boucle pour tout ; passer aux events si l'app est packagée MSIX
         new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, _) => Poll(), Dispatcher).Start();
 
-        if (!Trial.Preview) _ = Safe(CheckUpdates);
+        if (!Trial.Preview)
+        {
+            try { ReportUpdate(Updater.TakePending()); }
+            catch (Exception ex) { Log(ex); }
+            _ = Safe(CheckUpdates);
+        }
         if (Trial.Preview && !Environment.GetCommandLineArgs().Contains("--background")) OpenPreview();
         _ = Safe(() => ScriptNotes.Listen((text, icon) =>
         {
-            Show(new Note("IslandBar Lite", text, DateTime.Now) { Avatar = LoadImage(Avatars.Local(icon)) ?? Logo });
+            Show(new Note("IslandBar Lite", text, DateTime.Now) { Private = true, Avatar = LoadImage(Avatars.Local(icon)) ?? Logo });
             Apply();
         }, Log));
         Sensors.Watch(
@@ -371,6 +380,7 @@ public sealed partial class MainWindow : Window, IDisposable
     void Collapse(bool restoreFocus)
     {
         if (!expanded) return;
+        CancelBulkClear();
         ClosePacks();
         expanded = false;
         pointerOnOpen = null;
@@ -505,6 +515,13 @@ public sealed partial class MainWindow : Window, IDisposable
     {
         if (!expanded) return;
         if (recording) { CaptureKey(e); return; }
+        if (Keyboard.FocusedElement is Button focused && e.Key is Key.Enter or Key.Space
+            && (focused == ClearButton || focused == ClearShelfButton
+            ))
+        {
+            if (e.IsRepeat) e.Handled = true;
+            return;
+        }
         if (PackPanel.IsVisible)
         {
             if (e.Key==Key.Escape) { ReturnFromPack(); e.Handled=true; }
@@ -553,7 +570,7 @@ public sealed partial class MainWindow : Window, IDisposable
             case Key.S: OutputClick(null, null); break;
             case Key.P when PlayerPick.IsVisible: PickPlayer(null, null); break;
             case Key.Enter when NotesSection.IsVisible: OpenNote(notes.FirstOrDefault()); break; // réglages ouverts : la liste est cachée
-            case Key.Delete when NotesSection.IsVisible: ClearNotes(null, null); break;
+            case Key.Delete when NotesSection.IsVisible: if (!e.IsRepeat) ClearNotes(null, null); break;
             default: return;
         }
         e.Handled = true;
@@ -582,6 +599,7 @@ public sealed partial class MainWindow : Window, IDisposable
     {
         shuttingDown=true;
         ClosePacks();
+        transferStop?.Cancel();
         LeaveGameLibrary();
         SystemEvents.DisplaySettingsChanged -= DisplayChanged;
         wave.Stop();
@@ -700,6 +718,14 @@ public sealed partial class MainWindow : Window, IDisposable
             new Choice(Strings.InFullScreen, settings.QuietFullscreen, () => SetQuiet(fullscreen: true)),
             new Choice(Strings.Always, settings.Quiet, () => SetQuiet(always: true)),
         };
+        Tag = settings.LiteHideAlerts ? "Masked" : null;
+        HideAlertsRow.Content = new Choice(Strings.T("Masquer les aperçus", "Hide notification previews"), settings.LiteHideAlerts, () =>
+        {
+            settings.LiteHideAlerts = !settings.LiteHideAlerts;
+            ClearTransitions();
+            SaveSettings();
+            Apply();
+        }, Strings.T("Garder le nom de l’application dans les alertes", "Keep the app name in notifications"));
         if (SettingsMenu.IsVisible) RefreshTaskbar();
         SideRow.Content = new Choice(Strings.FlatOnSide, settings.FlatOnSide, () =>
         {
@@ -825,17 +851,37 @@ public sealed partial class MainWindow : Window, IDisposable
     }
 
 
-    bool installing;
+    CancellationTokenSource transferStop;
+    bool installing => transferStop != null;
+
+    void ReportUpdate(string tag)
+    {
+        if (tag == null) return;
+        bool missed = Updater.IsNewer(tag, Updater.Current);
+        var text = missed ? Strings.T($"{tag} non installée", $"{tag} not installed")
+            : Strings.T($"Version {AppVersion} installée", $"Version {AppVersion} installed");
+        VersionText.Text = missed ? text : AppVersion;
+        Show(new Note(text, missed ? Strings.T("Relance la recherche dans les réglages.", "Check again in settings.")
+            : Strings.T("Mise à jour terminée.", "Update complete."), DateTime.Now) { Avatar = Logo }, localUpdate: true);
+        Apply();
+    }
+
     Release found; // version plus récente déjà trouvée : le bouton des réglages l'installe, voir UpdateClick
+
+    Task<Release> updateCheck;
+    Task<Release> LatestUpdate() => updateCheck is { IsCompleted: false } ? updateCheck : updateCheck = Updater.Check();
 
     async Task CheckUpdates()
     {
-        while (true)
+        while (!shuttingDown)
         {
-            await Safe(async () =>
+            if (!installing) await Safe(async () =>
             {
-                try { Offer(await Updater.Check()); }
-                catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException) { } // hors ligne : au relevé suivant
+                try { Offer(await LatestUpdate()); }
+                catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidDataException or System.Text.Json.JsonException)
+                {
+                    if (!installing && !shuttingDown && found == null) VersionText.Text = Strings.CheckFailed;
+                }
             });
             await Task.Delay(TimeSpan.FromHours(6));
         }
@@ -844,7 +890,18 @@ public sealed partial class MainWindow : Window, IDisposable
     // Effacée ou poussée hors de la liste par d'autres notifications, la proposition revient au relevé suivant.
     void Offer(Release release)
     {
-        if (release == null || installing || shuttingDown) return;
+        if (installing || shuttingDown) return;
+        if (release == null)
+        {
+            if (found == null) return;
+            found = null;
+            foreach (var old in notes.Where(n => n.Update != null).ToArray()) notes.Remove(old);
+            if (toast?.Update != null) toast = null;
+            UpdateLabel.Text = Strings.CheckUpdates;
+            VersionText.Text = Strings.UpToDate(AppVersion);
+            Apply();
+            return;
+        }
         foreach (var old in notes.Where(n => n.Update != null && n.Update != release).ToArray()) notes.Remove(old);
         found = release;
         UpdateLabel.Text = Strings.InstallVersion(release.Tag.TrimStart('v'));
@@ -861,10 +918,13 @@ public sealed partial class MainWindow : Window, IDisposable
     // au clic suivant, comme depuis sa notification.
     async void UpdateClick(object sender, RoutedEventArgs e)
     {
-        if (installing) return;
+        if (installing)
+        {
+            transferStop.Cancel();
+            return;
+        }
         if (found != null)
         {
-            Collapse(restoreFocus: false); // la bulle « Téléchargement en cours » doit se voir
             InstallUpdate(notes.FirstOrDefault(n => n.Update == found) ?? UpdateNote(found));
             return;
         }
@@ -873,36 +933,62 @@ public sealed partial class MainWindow : Window, IDisposable
         VersionText.Text = Strings.Checking;
         try
         {
-            var release = await Updater.Check();
-            VersionText.Text = Strings.UpToDate(AppVersion);
+            var release = await LatestUpdate();
+            if (installing || shuttingDown) return;
+            if (release == null)
+            {
+                UpdateLabel.Text = Strings.CheckUpdates;
+                VersionText.Text = Strings.UpToDate(AppVersion);
+            }
             Offer(release);
         }
         catch (Exception ex) // hors ligne compris : rien n'a pu être vérifié. async void : une erreur ici fermerait l'île
         {
             Log(ex);
-            VersionText.Text = Strings.CheckFailed;
+            if (!installing) VersionText.Text = Strings.CheckFailed;
         }
-        button.IsEnabled = true;
+        finally { button.IsEnabled = true; }
     }
 
     async void InstallUpdate(Note note)
     {
-        if (installing || shuttingDown || note.Update != found) return;
-        installing = true;
+        if (installing || shuttingDown || found == null || note.Update != found) return;
+        using var stop = new CancellationTokenSource();
+        transferStop = stop;
         notes.Remove(note);
-        Flash(Strings.Downloading, 120);
+        UpdateButton.IsEnabled = true;
+        UpdateLabel.Text = Strings.T("Annuler le téléchargement", "Cancel download");
+        VersionText.Text = "…";
+        Flash(Strings.Downloading, ToastSeconds);
+        var progress = new Progress<Updater.Transfer>(value =>
+        {
+            if (transferStop != stop || stop.IsCancellationRequested) return;
+            VersionText.Text = value.Total is long total
+                ? $"{100 * value.Bytes / total} %"
+                : $"{value.Bytes / 1048576d:F1} " + Strings.T("Mo", "MB");
+        });
         try
         {
-            await Updater.Install(note.Update);
+            await Updater.Install(note.Update, stop.Token, progress);
             Application.Current.Shutdown();
+        }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested)
+        {
+            if (shuttingDown) return;
+            UpdateLabel.Text = Strings.InstallVersion(found.Tag.TrimStart('v'));
+            VersionText.Text = Strings.T("Annulé", "Cancelled");
+            Flash(Strings.T("Téléchargement annulé", "Download cancelled"), ToastSeconds);
         }
         catch (Exception ex)
         {
-            installing = false;
             Log(ex);
-            notes.Insert(0, note);
+            if (shuttingDown) return;
+            found = null; // Relire la publication et son empreinte en cas de remplacement du fichier.
+            UpdateLabel.Text = Strings.T("Réessayer", "Retry");
+            VersionText.Text = Strings.UpdateFailed;
             Flash(Strings.UpdateFailed, ToastSeconds);
         }
+        finally { transferStop = null; }
     }
 
     void Flash(string text, double seconds)
@@ -932,9 +1018,55 @@ public sealed partial class MainWindow : Window, IDisposable
         return bitmap;
     }
 
+    Button pendingBulkButton;
+    object pendingBulkItems;
+    object pendingBulkLabel;
+    long bulkDeadline;
+
+    void CancelBulkClear()
+    {
+        if (pendingBulkButton == null) return;
+        pendingBulkButton.Content = pendingBulkLabel;
+        pendingBulkLabel = null;
+        pendingBulkButton.IsVisibleChanged -= BulkVisibilityChanged;
+        pendingBulkButton = null;
+        pendingBulkItems = null;
+    }
+
+    void BulkVisibilityChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (!(bool)e.NewValue) CancelBulkClear();
+    }
+
+    // Une arrivée ou un regroupement change la liste et invalide le premier appui.
+    bool ConfirmBulkClear<T>(Button button, T[] items)
+    {
+        bool confirmed = pendingBulkButton == button && Environment.TickCount64 < bulkDeadline &&
+            pendingBulkItems is T[] previous && previous.SequenceEqual(items);
+        CancelBulkClear();
+        if (items.Length == 0) return false;
+        if (confirmed) return true;
+        pendingBulkButton = button;
+        pendingBulkLabel = button.Content;
+        pendingBulkItems = items;
+        bulkDeadline = Environment.TickCount64 + 4000;
+        button.Content = Strings.T($"Confirmer ({items.Length})", $"Confirm ({items.Length})");
+        button.IsVisibleChanged += BulkVisibilityChanged;
+        _ = ExpireBulkClear(items);
+        return false;
+    }
+
+    async Task ExpireBulkClear(object items)
+    {
+        await Task.Delay(4000);
+        if (ReferenceEquals(pendingBulkItems, items)) CancelBulkClear();
+    }
+
     void ClearNotes(object sender, RoutedEventArgs e)
     {
-        foreach (var note in notes.ToList()) Dismiss(note, all: true);
+        var items = notes.ToArray();
+        if (!ConfirmBulkClear(ClearButton, items)) return;
+        foreach (var note in items) Dismiss(note, all: true);
         Apply();
     }
 

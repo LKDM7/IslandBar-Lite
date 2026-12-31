@@ -30,7 +30,9 @@ Appuie sur **Ctrl + Alt** et la touche à gauche du **1** pour ouvrir ou fermer 
 
 Dans **Réglages → Modules**, masque les onglets que tu n’utilises pas. Si tu désactives Étagère, Bloc-notes et Jeux, la barre retrouve sa disposition sans onglets.
 
-Pour garder la barre des tâches de Windows visible, fais un clic droit sur IslandBar, puis désactive **Système → Masquer automatiquement la barre des tâches**. Windows conserve ce choix après la fermeture de Lite. [Nouveautés de la version 1.13.0](releases/v1.13.0.md).
+Pour garder la barre des tâches de Windows visible, fais un clic droit sur IslandBar, puis désactive **Système → Masquer automatiquement la barre des tâches**. Windows conserve ce choix après la fermeture de Lite. [Nouveautés de la version 1.13.1](releases/v1.13.1.md).
+
+**Effacement groupé** · Clique deux fois en quatre secondes pour vider les notifications ou retirer tous les éléments de l’étagère. Si la liste change, confirme à nouveau. L’étagère conserve les fichiers sur le disque.
 
 ## Choisir ses mini-jeux
 
@@ -136,7 +138,8 @@ L’animation de la barre suit le temps écoulé entre les images. Les transitio
 - **Ne pas déranger**. Dans les réglages, choisis **Désactivé**, **En plein écran** ou **Toujours**. Les notifications reçues en mode silencieux restent disponibles dans le panneau.
 - **Choix de l'écran :** avec plusieurs écrans, les réglages permettent de choisir celui où s'affiche la barre.
 - **Barre déplaçable :** maintiens le clic sur la barre, ou sur le fond du panneau, puis fais-la glisser. Sa place est gardée, et dans la moitié basse de l'écran le panneau s'ouvre vers le haut. Posée contre le bord gauche ou droit, elle se met debout (ou reste horizontale avec le réglage « Barre horizontale sur les côtés »), et la bulle comme le panneau s'ouvrent vers l'intérieur, à la hauteur où tu l'as lâchée. Pour la remettre en haut au centre, repose-la près de cet endroit ou choisis son écran dans les réglages.
-- **Mises à jour** · Au lancement puis toutes les six heures, Lite vérifie les versions publiées sur GitHub. Clique sur la notification pour installer la mise à jour et relancer Lite. La vérification manuelle reste disponible dans **Réglages → Rechercher une mise à jour**.
+- **Mises à jour** · Au lancement puis toutes les six heures, Lite vérifie les versions publiées sur GitHub. Clique sur la notification pour installer la mise à jour et relancer Lite. La vérification manuelle reste disponible dans **Réglages → Rechercher une mise à jour**. Suis la progression et annule le téléchargement dans les réglages. En cas d’échec, choisis **Réessayer**. Lite vérifie la version au démarrage suivant. Seul le numéro attendu est conservé dans « %APPDATA%\IslandBar\lite-update.pending » jusqu’à cette vérification.
+- **Réglages → Masquer les aperçus** cache le texte et l’avatar des notifications Windows, des scripts et des alertes de l’étagère et de fin de téléchargement Steam. Le nom de l’application reste visible. Ce réglage concerne les bulles et la liste dans Lite. Il ne modifie ni les bannières Windows ni les autres onglets.
 - **Discrétion :** sans rien à afficher, la barre est invisible et les clics passent au travers. Elle ne vole jamais le focus, sauf quand tu l'ouvres.
 - **Langues** · À chaque démarrage, IslandBar Lite reprend la langue d’affichage de Windows. Toutes les variantes du français sont reconnues. Pour les autres langues, l’interface est en anglais. Après un changement de langue dans Windows, relance IslandBar Lite une fois le changement appliqué.
 
@@ -159,7 +162,7 @@ Pour désinstaller IslandBar Lite, passe par **Paramètres Windows → Applicati
 | `S` | Dérouler la liste des sorties audio |
 | `P` | Choisir le lecteur multimédia depuis l’accueil |
 | `Entrée` | Ouvrir la notification la plus récente depuis l’accueil |
-| `Suppr` | Effacer les notifications depuis l’accueil |
+| `Suppr` | Appuie deux fois en quatre secondes sur l’accueil pour effacer les notifications, y compris dans Windows |
 | `Échap` | Fermer le panneau |
 
 Pour effacer une seule notification, maintiens le clic gauche sur sa ligne ou sa bulle, glisse vers la gauche ou la droite et relâche quand **Effacer** apparaît. Ramène-la au centre pour annuler. La notification disparaît aussi du centre de notifications Windows.
@@ -260,7 +263,7 @@ Discord réserve cette API aux testeurs d'une application non approuvée. Elle r
 - Si IslandBar Lite plante ou est arrêtée de force, les bannières Windows restent coupées jusqu'au prochain lancement suivi d'un « Quitter ».
 - Hors Discord, le clic sur une notification ouvre l'application, pas le message précis.
 - Rejouer le clic passe par un mécanisme interne de Discord, qu'une mise à jour de Discord pourrait changer. Le clic ouvrirait alors simplement Discord.
-- Ouvrir soi-même une application du Microsoft Store n'efface pas toujours ses notifications de la barre : `Suppr` les retire.
+- Ouvrir soi-même une application du Microsoft Store n'efface pas toujours ses notifications de la barre. Appuie deux fois sur `Suppr` pour tout effacer.
 - Changer la sortie audio passe par une interface Windows non documentée, qu'une mise à jour de Windows pourrait casser.
 - Windows ne donne pas l'adresse du morceau : dans une application comme Spotify, le clic sur la pochette la ramène au premier plan sans ouvrir la fiche du morceau. Si le titre de l'onglet ne contient pas celui du morceau, seul le navigateur passe au premier plan.
 - Un logiciel qui écoute le micro en arrière-plan, comme un enregistreur de clips, garde le point allumé et donc la barre visible.
