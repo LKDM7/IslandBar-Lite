@@ -98,6 +98,7 @@ static class Tests
             && MixRow.Loudness(1) == 1 && MixRow.Loudness(0) == 0 && MixRow.Loudness(.0005) == 0 && Math.Abs(MixRow.Loudness(.0316) - .5) < .001 // mixeur : −30 dB à mi-jauge
             && MemoRoundTrip()
             && ShotsListed()
+            && ShotSelection()
             && Settings.Parse("{}") is { LiteMemo: true, LiteShelf: true, LiteSteam: true }
             && Settings.Parse(JsonSerializer.Serialize(new Settings { LiteSteam = false })) is { LiteSteam: false }
             && Settings.Parse(JsonSerializer.Serialize(new Settings { LiteMemo = false })) is { LiteMemo: false, LiteShelf: true }
@@ -438,6 +439,22 @@ static class Tests
             || writes != 1 || row.Level != .25 || !row.Muted || other.Level != .7 || !other.Muted) return false;
         return restored.AudioProfiles["jeu"]["RADIO"] == new MixLevel(.25f, true)
             && Settings.Parse("""{"AudioProfiles":{"X":{"bad":{"Level":3},"other":null}}}""").AudioProfiles.Count == 0;
+    }
+
+    static bool ShotSelection()
+    {
+        var shots = new[] { "a", "b", "c", "d" }.Select(name => new MainWindow.Shot(name, name, null)).ToArray();
+        HashSet<string> selected = new(StringComparer.OrdinalIgnoreCase);
+        string anchor = null;
+        bool Pick(string name, System.Windows.Input.ModifierKeys keys) => MainWindow.PickFile(shots, name, keys, selected, ref anchor);
+        const System.Windows.Input.ModifierKeys ctrl = System.Windows.Input.ModifierKeys.Control, shift = System.Windows.Input.ModifierKeys.Shift;
+        return !Pick("b", 0) && selected.Count == 0
+            && Pick("b", shift) && selected.SetEquals(["a", "b"])
+            && Pick("b", ctrl) && selected.SetEquals(["a"])
+            && Pick("d", ctrl) && selected.SetEquals(["a", "d"])
+            && Pick("c", ctrl | shift) && selected.SetEquals(["a", "c", "d"])
+            && Pick("b", shift) && selected.SetEquals(["b", "c", "d"])
+            && Pick("gone", ctrl) && selected.SetEquals(["b", "c", "d"]);
     }
 
     // Les captures les plus récentes d'abord, sans les autres fichiers ; un dossier absent n'en donne aucune.

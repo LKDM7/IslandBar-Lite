@@ -52,7 +52,6 @@ public static class Strings
     public static string SystemSounds => T("Sons système", "System sounds");
     public static string MuteApp => T("Couper ou remettre le son", "Mute or unmute");
     public static string ShelfGroup => T("FICHIERS", "FILES");
-    public static string ShotGroup => T("CAPTURES", "SCREENSHOTS");
     public static string Shelved(int count) => count > 1 ? T($"{count} fichiers sur l'étagère", $"{count} files on the shelf") : T("Sur l'étagère", "On the shelf");
     public static string ShelfItemHint => T("Clic : ouvrir · clic droit : afficher dans le dossier · glisser : déposer ailleurs", "Click: open · right-click: show in folder · drag: drop elsewhere");
     public static string DragAll => T("⠿ Tout glisser", "⠿ Drag all");
@@ -60,6 +59,12 @@ public static class Strings
     public static string RemoveAll => T("Tout retirer", "Remove all");
     public static string Remove => T("Retirer de l'étagère (le fichier reste où il est)", "Remove from the shelf (the file stays where it is)");
     public static string NoShots => T("Utilise Win + Maj + S pour faire une capture.", "Press Win + Shift + S to take a screenshot.");
+    public static string CaptureTitle => T("Captures", "Screenshots");
+    public static string SelectShots => T("Sélectionner", "Select");
+    public static string SelectAllShots => T("Tout sélectionner", "Select all");
+    public static string SelectShotsHint => T(
+        "Ctrl + clic pour sélectionner · Maj + clic pour étendre\nCtrl + A pour tout sélectionner · Maj + glisser pour tout emporter",
+        "Ctrl + click to select · Shift + click for a range\nCtrl + A to select all · Shift + drag for all");
     public static string ShotFolder => T("Dossier", "Folder");
     public static string DeleteShot => T("Mettre à la corbeille", "Move to the Recycle Bin");
     public static string DeleteAllShots => T("Tout supprimer", "Delete all");

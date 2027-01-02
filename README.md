@@ -30,7 +30,7 @@ Appuie sur **Ctrl + Alt** et la touche à gauche du **1** pour ouvrir ou fermer 
 
 Dans **Réglages → Modules**, masque les onglets que tu n’utilises pas. Si tu désactives Étagère, Bloc-notes et Jeux, la barre retrouve sa disposition sans onglets.
 
-Pour garder la barre des tâches de Windows visible, fais un clic droit sur IslandBar, puis désactive **Système → Masquer automatiquement la barre des tâches**. Windows conserve ce choix après la fermeture de Lite. [Nouveautés de la version 1.13.1](releases/v1.13.1.md).
+Pour garder la barre des tâches de Windows visible, fais un clic droit sur IslandBar, puis désactive **Système → Masquer automatiquement la barre des tâches**. Windows conserve ce choix après la fermeture de Lite. [Nouveautés de la version 1.13.2](releases/v1.13.2.md).
 
 **Effacement groupé** · Clique deux fois en quatre secondes pour vider les notifications ou retirer tous les éléments de l’étagère. Si la liste change, confirme à nouveau. L’étagère conserve les fichiers sur le disque.
 
@@ -68,7 +68,9 @@ Glisse un dossier, un document ou une image sur la barre. Pour les déposer ense
   </picture>
 </p>
 
-**Tout retirer** vide la liste des fichiers et conserve les originaux. Dans **Captures**, **Tout supprimer** envoie les images à la corbeille après confirmation.
+**Tout retirer** vide la liste des fichiers et conserve les originaux.
+
+Dans **Captures**, clique sur **Sélectionner** puis coche les vignettes de ton choix. Fais glisser une vignette cochée pour déposer la sélection dans une autre application. **Ctrl + clic** ajoute ou retire une capture, **Maj + clic** sélectionne une plage et **Ctrl + A** sélectionne les captures affichées. **Échap** quitte la sélection. La corbeille demande confirmation avant de retirer les captures cochées. Hors sélection, elle vise toutes les captures affichées.
 
 ## Créer une liste dans le Bloc-notes
 

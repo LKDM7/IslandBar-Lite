@@ -192,7 +192,7 @@ public partial class MainWindow
 
     void StopShotWatch()
     {
-        CancelShotClear();
+        ClearShotSelection();
         ++shotVersion;
         shotDelay.Stop();
         shotWatcher?.Dispose();

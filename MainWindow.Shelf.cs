@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -18,6 +19,40 @@ public partial class MainWindow
 
     static readonly string ShelfFile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), Trial.Profile, "shelf.txt");
 
+    public abstract record SelectableFile(string Path) : System.ComponentModel.INotifyPropertyChanged
+    {
+        public event System.ComponentModel.PropertyChangedEventHandler PropertyChanged;
+        public bool Selected { get; private set; }
+        public void Select(bool value)
+        {
+            if (Selected == value) return;
+            Selected = value;
+            PropertyChanged?.Invoke(this, new(nameof(Selected)));
+        }
+    }
+
+    internal static bool PickFile(SelectableFile[] items, string path, ModifierKeys keys, HashSet<string> selection, ref string anchor)
+    {
+        int index = Array.FindIndex(items, i => i.Path == path);
+        if (index < 0) return true;
+        bool ctrl = keys.HasFlag(ModifierKeys.Control);
+        if (keys.HasFlag(ModifierKeys.Shift))
+        {
+            string origin = anchor;
+            int start = Array.FindIndex(items, i => i.Path == origin);
+            if (start < 0) { start = 0; anchor = items[0].Path; }
+            if (!ctrl) selection.Clear();
+            for (int i = Math.Min(start, index); i <= Math.Max(start, index); i++) selection.Add(items[i].Path);
+        }
+        else if (ctrl)
+        {
+            if (!selection.Add(path)) selection.Remove(path);
+            anchor = path;
+        }
+        else return false;
+        return true;
+    }
+
     public sealed record Shelved(string Path, string Name, ImageSource Icon)
     {
         public string Hint => $"{Path}\n{Strings.ShelfItemHint}";
@@ -26,6 +61,8 @@ public partial class MainWindow
     List<string> shelf = []; // chemins, le dernier posé d'abord
     bool shelfUnreadable; // fichier présent mais illisible : on ne l'écrase pas, voir LoadShelf
     readonly Dictionary<string, ImageSource> shelfIcons = []; // icônes et vignettes déjà faites, voir RefreshShelf
+    FrameworkElement shelfSource;
+    ModifierKeys shelfModifiers;
     string[] shelfDrag; // ce que le clic maintenu emportera : un fichier, ou tous
     Point shelfGrip;
     bool shelfDragging; // pendant qu'on glisse depuis l'étagère : l'île ne doit pas se reprendre ses propres fichiers
@@ -153,16 +190,50 @@ public partial class MainWindow
         Shelve(paths);
     }
 
-    // Une tuile ou une capture emporte son fichier ; le bouton « Tout glisser » (sans fichier à lui) emporte toute l'étagère.
+    static bool InsideShelfButton(DependencyObject current, FrameworkElement tile)
+    {
+        while (current is Visual && current != tile)
+        {
+            if (current is ButtonBase) return true;
+            current = VisualTreeHelper.GetParent(current);
+        }
+        return false;
+    }
+
+    string[] ShelfPayload(FrameworkElement source, ModifierKeys keys)
+    {
+        bool all = keys.HasFlag(ModifierKeys.Shift);
+        if (source.DataContext is Shot shot)
+        {
+            var shots = VisibleShots();
+            if (clearingShots || !shots.Contains(shot)) return [];
+            if (!all && !shot.Selected) return [shot.Path];
+            return shots.Where(s => all || s.Selected).Select(s => s.Path).ToArray();
+        }
+        return source.DataContext is Shelved item ? [item.Path] : ShelfList.Items.Cast<Shelved>().Select(i => i.Path).ToArray();
+    }
+
     void ShelfPress(object sender, MouseButtonEventArgs e)
     {
-        shelfDrag = ((FrameworkElement)sender).DataContext switch
-        {
-            Shelved item => [item.Path],
-            Shot shot => [shot.Path],
-            _ => (ShelfList.ItemsSource as IEnumerable<Shelved>)?.Select(i => i.Path).ToArray(), // ce qu'on voit : pas un fichier d'un disque débranché
-        };
+        shelfSource = null;
+        shelfDrag = null;
+        if (sender is not FrameworkElement source || InsideShelfButton(e.OriginalSource as DependencyObject, source)) return;
         shelfGrip = e.GetPosition(this);
+        if (source.DataContext is Shot) source.Focus();
+        if (ArmShelfDrag(source, Keyboard.Modifiers, source.CaptureMouse)) e.Handled = true;
+    }
+
+    bool ArmShelfDrag(FrameworkElement source, ModifierKeys modifiers, Func<bool> capture)
+    {
+        // WPF peut émettre MouseMove pendant CaptureMouse. Armer seulement après le retour de la capture.
+        shelfDrag = null;
+        shelfSource = null;
+        var paths = ShelfPayload(source, modifiers);
+        if (paths.Length == 0 || !capture()) return false;
+        shelfSource = source;
+        shelfModifiers = modifiers;
+        shelfDrag = paths;
+        return true;
     }
 
     void ShelfDrag(object sender, MouseEventArgs e)
@@ -171,6 +242,14 @@ public partial class MainWindow
         var moved = e.GetPosition(this) - shelfGrip;
         if (Math.Abs(moved.X) < SystemParameters.MinimumHorizontalDragDistance && Math.Abs(moved.Y) < SystemParameters.MinimumVerticalDragDistance) return;
         shelfDrag = null; // plus de clic au lâcher : c'était un glisser
+        var source = shelfSource;
+        shelfSource = null;
+        if (source != null)
+        {
+            if (source != sender || !source.IsMouseCaptured) return;
+            source.ReleaseMouseCapture();
+        }
+        if (Trial.Test) return; // événement synthétique : ne jamais démarrer une opération OLE sur le bureau
         hold.Stop(); // depuis la bulle : la barre ne doit pas se mettre à suivre la souris en plein glisser
         shelfDragging = true;
         try
@@ -183,8 +262,18 @@ public partial class MainWindow
 
     void ShelfClick(object sender, MouseButtonEventArgs e)
     {
-        if (shelfDrag == null || ((FrameworkElement)sender).DataContext is not Shelved item) return;
+        if (sender != shelfSource || shelfDrag == null || !shelfSource.IsMouseCaptured) return;
+        var source = shelfSource;
+        shelfSource = null;
         shelfDrag = null;
+        source.ReleaseMouseCapture();
+        e.Handled = true;
+        if (source.DataContext is Shot shot)
+        {
+            if (new Rect(source.RenderSize).Contains(e.GetPosition(source))) PickShot(shot, shelfModifiers);
+            return;
+        }
+        if (source.DataContext is not Shelved item) return;
         Launch(new ProcessStartInfo(item.Path) { UseShellExecute = true });
     }
 

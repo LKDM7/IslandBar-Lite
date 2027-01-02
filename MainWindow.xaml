@@ -827,7 +827,7 @@
                                 <StackPanel x:Name="ShelfActions" DockPanel.Dock="Right" Orientation="Horizontal">
                                     <!-- Se glisse, ne se clique pas : il emporte tous les fichiers de l'étagère -->
                                     <Border Background="Transparent" CornerRadius="19" Padding="10,3" Cursor="SizeAll" ToolTip="{x:Static local:Strings.DragAllHint}"
-                                            PreviewMouseLeftButtonDown="ShelfPress" MouseMove="ShelfDrag">
+                                            PreviewMouseLeftButtonDown="ShelfPress" MouseMove="ShelfDrag" MouseLeftButtonUp="ShelfClick">
                                         <TextBlock Text="{x:Static local:Strings.DragAll}" Foreground="{StaticResource Dim}"/>
                                     </Border>
                                     <Button x:Name="ClearShelfButton" Focusable="True" Style="{StaticResource Flat}" Click="ShelfClear" Padding="10,3"
@@ -866,15 +866,45 @@
                             </ItemsControl>
                             <TextBlock x:Name="NoShelfText" Style="{StaticResource Status}" Margin="25,0,25,2"/>
 
-                            <DockPanel Margin="25,10,12,4">
-                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                                    <!-- Deux clics : le premier demande confirmation sur le bouton même, voir ShotClear -->
-                                    <Button x:Name="ShotClearButton" Style="{StaticResource Flat}" Click="ShotClear" Padding="10,3"
-                                            Foreground="{StaticResource Dim}" Content="{x:Static local:Strings.DeleteAllShots}"/>
-                                    <Button x:Name="ShotFolderButton" Style="{StaticResource Flat}" Click="ShotFolderClick" Padding="10,3"
-                                            Foreground="{StaticResource Dim}" Content="{x:Static local:Strings.ShotFolder}"/>
-                                </StackPanel>
-                                <TextBlock Style="{StaticResource Group}" Text="{x:Static local:Strings.ShotGroup}" Margin="0" VerticalAlignment="Center"/>
+                            <Border Height="1" Background="#1BFFFFFF" Margin="18,7,18,3"/>
+                            <DockPanel x:Name="ShotHeader" Margin="24,0,16,3" MinHeight="30">
+                                <Button x:Name="ShotClearButton" DockPanel.Dock="Right" Click="ShotClear" Padding="9,5" MinWidth="32" MinHeight="30"
+                                        Focusable="True" Foreground="{StaticResource Dim}" Content="{x:Static local:Strings.DeleteAllShots}"
+                                        ToolTip="{x:Static local:Strings.DeleteAllShots}">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource Flat}">
+                                            <Style.Triggers>
+                                                <Trigger Property="IsEnabled" Value="False">
+                                                    <Setter Property="Opacity" Value="0.4"/>
+                                                </Trigger>
+                                                <Trigger Property="Content" Value="{x:Static local:Strings.DeleteAllShots}">
+                                                    <Setter Property="ContentTemplate">
+                                                        <Setter.Value>
+                                                            <DataTemplate>
+                                                                <Path Stroke="{StaticResource Dim}" StrokeThickness="1.35" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                                                      Data="M1 4H15 M6 4V2H10V4 M3 4L4 15H12L13 4 M6.5 7V12 M9.5 7V12"/>
+                                                            </DataTemplate>
+                                                        </Setter.Value>
+                                                    </Setter>
+                                                </Trigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
+                                <Button x:Name="ShotFolderButton" DockPanel.Dock="Right" Style="{StaticResource Flat}" Click="ShotFolderClick"
+                                        Focusable="True" Width="32" Height="30" Margin="0,0,8,0" ToolTip="{x:Static local:Strings.ShotFolder}"
+                                        AutomationProperties.Name="{x:Static local:Strings.ShotFolder}">
+                                    <Path Stroke="{StaticResource Dim}" StrokeThickness="1.35" StrokeLineJoin="Round"
+                                          Data="M1 3Q1 2 2 2H7L9 4H16Q17 4 17 5V13Q17 14 16 14H2Q1 14 1 13Z M1 6H17"/>
+                                </Button>
+                                <Button x:Name="ShotSelectButton" DockPanel.Dock="Right" Style="{StaticResource Flat}" Click="ToggleShotSelection"
+                                        Focusable="True" Height="30" Padding="9,0" Margin="0,0,6,0" FontSize="12.5" Foreground="{DynamicResource Tint}"
+                                        Content="{x:Static local:Strings.SelectShots}" ToolTip="{x:Static local:Strings.SelectShotsHint}"/>
+                                <Button x:Name="ShotAllButton" DockPanel.Dock="Right" Style="{StaticResource Flat}" Click="SelectAllShots"
+                                        Focusable="True" Height="30" Padding="8,0" FontSize="12.5" Visibility="Collapsed" Foreground="{StaticResource Dim}"
+                                        Content="{x:Static local:Strings.SelectAllShots}" ToolTip="Ctrl + A"/>
+                                <TextBlock x:Name="ShotTitle" Text="{x:Static local:Strings.CaptureTitle}" FontWeight="SemiBold" FontSize="12.5"
+                                           VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
                             </DockPanel>
                             <ItemsControl x:Name="ShotList" Focusable="False" Margin="16,0">
                                 <ItemsControl.ItemsPanel>
@@ -885,8 +915,9 @@
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
                                         <!-- Clic : ouvrir ; glisser : le fichier part vers une autre appli (Discord...), comme une tuile de l'étagère -->
-                                        <Grid x:Name="Tile" Width="122" Height="69" Margin="2" Cursor="Hand" Background="Transparent" ToolTip="{Binding Name}"
-                                              PreviewMouseLeftButtonDown="ShelfPress" MouseMove="ShelfDrag" MouseLeftButtonUp="ShotClick">
+                                        <Grid x:Name="Tile" Width="122" Height="69" Margin="2" Cursor="Hand" Background="Transparent" ToolTip="{Binding Hint}"
+                                              Focusable="True" AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding Hint}"
+                                              PreviewMouseLeftButtonDown="ShelfPress" MouseMove="ShelfDrag" MouseLeftButtonUp="ShelfClick">
                                             <Border CornerRadius="8" Background="#14FFFFFF"/>
                                             <Border CornerRadius="8">
                                                 <Border.Background>
@@ -894,6 +925,13 @@
                                                 </Border.Background>
                                             </Border>
                                             <!-- La même croix que sur une tuile de l'étagère ; ici le fichier part à la corbeille, voir ShotRemove -->
+                                            <Border x:Name="ShotFrame" IsHitTestVisible="False" CornerRadius="8" BorderThickness="2"/>
+                                            <Border x:Name="ShotMark" IsHitTestVisible="False" Visibility="Collapsed" Width="18" Height="18"
+                                                    CornerRadius="9" Margin="5" HorizontalAlignment="Left" VerticalAlignment="Bottom"
+                                                    Background="#99000000" BorderThickness="1" BorderBrush="White">
+                                                <Path x:Name="Tick" Visibility="Collapsed" Data="M0 4 L3 7 L9 0" Stroke="#111718" StrokeThickness="1.8"
+                                                      StrokeLineJoin="Round" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Border>
                                             <Button x:Name="RemoveButton" Style="{StaticResource Flat}" Width="20" Height="20" Margin="2" Background="#99000000"
                                                     HorizontalAlignment="Right" VerticalAlignment="Top" Visibility="Hidden" Click="ShotRemove" ToolTip="{x:Static local:Strings.DeleteShot}">
                                                 <Path Data="M6 6l12 12M18 6L6 18" Stroke="White" StrokeThickness="2.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Stretch="Uniform" Width="7"/>
@@ -903,6 +941,19 @@
                                             <Trigger SourceName="Tile" Property="IsMouseOver" Value="True">
                                                 <Setter TargetName="RemoveButton" Property="Visibility" Value="Visible"/>
                                             </Trigger>
+                                            <Trigger SourceName="Tile" Property="IsKeyboardFocused" Value="True">
+                                                <Setter TargetName="ShotFrame" Property="BorderBrush" Value="White"/>
+                                            </Trigger>
+                                            <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource AncestorType=ItemsControl}}" Value="True">
+                                                <Setter TargetName="ShotMark" Property="Visibility" Value="Visible"/>
+                                                <Setter TargetName="RemoveButton" Property="Visibility" Value="Collapsed"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Selected}" Value="True">
+                                                <Setter TargetName="ShotFrame" Property="BorderBrush" Value="{DynamicResource Tint}"/>
+                                                <Setter TargetName="ShotMark" Property="Background" Value="{DynamicResource Tint}"/>
+                                                <Setter TargetName="ShotMark" Property="BorderBrush" Value="#AA111718"/>
+                                                <Setter TargetName="Tick" Property="Visibility" Value="Visible"/>
+                                            </DataTrigger>
                                         </DataTemplate.Triggers>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>

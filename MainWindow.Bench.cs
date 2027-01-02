@@ -66,6 +66,58 @@ public partial class MainWindow
             SetAccent(NoArt);
             TimeRow.Visibility = Visibility.Collapsed;
             expanded = true;
+            if (Environment.GetCommandLineArgs().Contains("--shot-selection-test"))
+            {
+                if (!Trial.Test) throw new InvalidOperationException();
+                var folder = ShotFolder();
+                Directory.CreateDirectory(folder);
+                var demos = Directory.GetFiles(Path.Combine(Environment.CurrentDirectory, "assets", "demo"), "*.png").Order().Take(6).ToArray();
+                foreach (var demo in demos) File.Copy(demo, Path.Combine(folder, Path.GetFileName(demo)));
+                ShowTab(ShelfTab);
+                RefreshShots();
+                for (int i = 0; i < 80 && ShotList.Items.Count != 6; i++) await Task.Delay(60);
+                var shots = VisibleShots();
+                if (shots.Length != 6 || !ShotSelectButton.IsVisible) throw new Exception("Missing screenshots");
+                await Snapshot("shot-start", 400);
+                ToggleShotSelection(null, null);
+                if (ShotClearButton.IsEnabled) throw new Exception("Empty selection");
+                PickShot(shots[0], ModifierKeys.None);
+                PickShot(shots[2], ModifierKeys.None);
+                var tile = new Grid { DataContext = shots[2] };
+                string[] paths = [shots[0].Path, shots[2].Path];
+                if (!ShelfPayload(tile, ModifierKeys.None).SequenceEqual(paths) ||
+                    !ShelfPayload(tile, ModifierKeys.Shift).SequenceEqual(shots.Select(s => s.Path)) ||
+                    !ShelfPayload(new Grid { DataContext = shots[1] }, ModifierKeys.None).SequenceEqual([shots[1].Path]))
+                    throw new Exception("Screenshot drag");
+                await Snapshot("shot-selected", 220);
+                var first = (ContentPresenter)ShotList.ItemContainerGenerator.ContainerFromIndex(0);
+                var firstTile = (Grid)VisualTreeHelper.GetChild(first, 0);
+                if (firstTile.PredictFocus(FocusNavigationDirection.Right) is not Grid { DataContext: Shot right } ||
+                    right != shots[1] || firstTile.PredictFocus(FocusNavigationDirection.Down) is not Grid { DataContext: Shot below } ||
+                    below != shots[3]) throw new Exception("Screenshot keyboard navigation");
+                ShotClear(null, null);
+                if (pendingClear == null || !pendingClear.SequenceEqual(paths)) throw new Exception("Wrong deletion list");
+                await Snapshot("shot-confirm", 220);
+                if (ShotFolderButton.IsVisible || !HandleShotKey(Key.Escape, ModifierKeys.None) ||
+                    pendingClear != null || !shotSelection.SetEquals(paths)) throw new Exception("Cancel deletion");
+                ShotClear(null, null);
+                PickShot(shots[4], ModifierKeys.Shift);
+                if (pendingClear != null || !shotSelection.SetEquals(shots.Skip(2).Take(3).Select(s => s.Path)))
+                    throw new Exception("Range or stale confirmation");
+                RefreshShots();
+                for (int i = 0; i < 80 && ReferenceEquals(shots[0], ShotList.Items[0]); i++) await Task.Delay(60);
+                if (ReferenceEquals(shots[0], ShotList.Items[0]) || VisibleShots().Count(s => s.Selected) != 3 ||
+                    !HandleShotKey(Key.A, ModifierKeys.Control) || shotSelection.Count != 6 ||
+                    !HandleShotKey(Key.Escape, ModifierKeys.None) || selectingShots || shotSelection.Count > 0)
+                    throw new Exception("Refresh or shortcuts");
+                PickShot(VisibleShots()[2], ModifierKeys.Control);
+                ShotClear(null, null);
+                Unfold(SettingsMenu);
+                if (pendingClear != null || selectingShots || !shots.All(s => File.Exists(s.Path)))
+                    throw new Exception("Selection left open");
+                Write("Screenshot selection OK");
+                return;
+            }
             if (Environment.GetCommandLineArgs().Contains("--patch-test"))
             {
                 settings.Quiet = settings.QuietFullscreen = false;

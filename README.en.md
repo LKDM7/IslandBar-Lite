@@ -30,7 +30,7 @@ Press **Ctrl + Alt** plus the key to the left of **1** to open or close the pane
 
 Hide tabs under **Settings → Modules**. Turn off Shelf, Notepad and Games to return to the compact layout with the player, mixer and notifications.
 
-To keep the Windows taskbar visible, right-click IslandBar and turn off **System → Automatically hide the taskbar**. Windows keeps this setting after you quit Lite. [Release notes for 1.13.1 in French](releases/v1.13.1.md).
+To keep the Windows taskbar visible, right-click IslandBar and turn off **System → Automatically hide the taskbar**. Windows keeps this setting after you quit Lite. [Release notes for 1.13.2 in French](releases/v1.13.2.md).
 
 **Bulk removal** · Click twice within four seconds to clear notifications or remove all Shelf entries. Confirm again if the list changes. Removing Shelf entries leaves the files on disk.
 
@@ -68,7 +68,9 @@ Drop a folder, a document or an image on the bar. Use **Drag all** to drop them 
   </picture>
 </p>
 
-**Remove all** clears the file list and leaves the originals in place. Under **Screenshots**, **Delete all** moves the images to the Recycle Bin after confirmation.
+**Remove all** clears the file list and leaves the originals in place.
+
+Under **Screenshots**, click **Select**, then click the thumbnails you want. Drag a checked thumbnail to move the selection into another app. **Ctrl + click** toggles one screenshot, **Shift + click** selects a range and **Ctrl + A** selects the displayed screenshots. **Esc** exits selection mode. The Recycle Bin button asks for confirmation before removing the selected screenshots. Outside selection mode it applies to all displayed screenshots.
 
 ## Make a checklist in Notepad
 

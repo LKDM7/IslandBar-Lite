@@ -517,6 +517,7 @@ public sealed partial class MainWindow : Window, IDisposable
         if (recording) { CaptureKey(e); return; }
         if (Keyboard.FocusedElement is Button focused && e.Key is Key.Enter or Key.Space
             && (focused == ClearButton || focused == ClearShelfButton
+                || focused == ShotClearButton || focused == ShotFolderButton || focused == ShotSelectButton || focused == ShotAllButton
             ))
         {
             if (e.IsRepeat) e.Handled = true;
@@ -526,6 +527,32 @@ public sealed partial class MainWindow : Window, IDisposable
         {
             if (e.Key==Key.Escape) { ReturnFromPack(); e.Handled=true; }
             return;
+        }
+        if (Keyboard.FocusedElement is Grid { DataContext: Shot shot } tile && ShotList.IsKeyboardFocusWithin)
+        {
+            if (e.Key is Key.Enter or Key.Space)
+            {
+                if (!e.IsRepeat) PickShot(shot, e.Key == Key.Space && Keyboard.Modifiers == ModifierKeys.None
+                    ? ModifierKeys.Control : Keyboard.Modifiers);
+                e.Handled = true;
+                return;
+            }
+            if (e.Key is Key.Left or Key.Right or Key.Up or Key.Down)
+            {
+                var direction = e.Key switch
+                {
+                    Key.Left => FocusNavigationDirection.Left, Key.Right => FocusNavigationDirection.Right,
+                    Key.Up => FocusNavigationDirection.Up, _ => FocusNavigationDirection.Down
+                };
+                if (tile.PredictFocus(direction) is UIElement next && ShotList.IsAncestorOf(next)) next.Focus();
+                e.Handled = true;
+                return;
+            }
+        }
+        if (ShelfTab.IsVisible && !SettingsMenu.IsVisible)
+        {
+            if (e.Key == Key.Tab && (selectingShots || ShotList.IsKeyboardFocusWithin || ShotHeader.IsKeyboardFocusWithin)) return;
+            if (HandleShotKey(e.Key, Keyboard.Modifiers)) { e.Handled = true; return; }
         }
         if (LiteGamesTab.IsVisible)
         {
